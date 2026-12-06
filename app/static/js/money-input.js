@@ -74,10 +74,22 @@
         });
         raw.value = nativeValue.get.call(raw);
 
-        display.addEventListener('input', function () {
-            nativeValue.set.call(raw, formatInPlace(display));
+        function commit() {
+            var digits = formatInPlace(display);
+            if (digits === nativeValue.get.call(raw)) return;
+            nativeValue.set.call(raw, digits);
             raw.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        // Vietnamese IMEs (Telex/VNI) compose before committing; regrouping mid-composition
+        // makes them re-commit stale text (duplicated/lost digits), so wait for it to end.
+        var composing = false;
+        display.addEventListener('compositionstart', function () { composing = true; });
+        display.addEventListener('compositionend', function () { composing = false; commit(); });
+        display.addEventListener('input', function (e) {
+            if (composing || e.isComposing) return;
+            commit();
         });
+        display.addEventListener('blur', commit);
         display.addEventListener('change', function () {
             raw.dispatchEvent(new Event('change', { bubbles: true }));
         });
