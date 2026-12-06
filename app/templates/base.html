@@ -1158,6 +1158,10 @@
             if (!categories.length) {
                 var response = await fetch('/api/categories/');
                 categories = await response.json();
+                // Sort with Vietnamese collation: the DB's en_US order puts Ă/Â/Đ/Ơ/Ư
+                // names after Z instead of next to their base letter.
+                var viCollator = new Intl.Collator('vi', { sensitivity: 'base' });
+                categories.sort(function(a, b) { return viCollator.compare(a.name, b.name); });
             }
 
             var type = document.querySelector('input[name="type"]:checked');
@@ -1535,10 +1539,24 @@
     document.addEventListener('DOMContentLoaded', function() {
         var amountInput = document.getElementById('tx-amount');
         if (amountInput) {
-            amountInput.addEventListener('input', function(e) {
+            // Vietnamese IMEs (Telex/VNI via ibus/fcitx/Unikey) compose text before
+            // committing it. Rewriting the value mid-composition makes the IME
+            // re-commit stale text (duplicated/lost digits), so only regroup once
+            // the composition has ended.
+            var composing = false;
+            amountInput.addEventListener('compositionstart', function() { composing = true; });
+            amountInput.addEventListener('compositionend', function(e) {
+                composing = false;
                 _onTxAmountInput(e);
                 updateSavingsFutureAmount();
             });
+            amountInput.addEventListener('input', function(e) {
+                if (composing || e.isComposing) return;
+                _onTxAmountInput(e);
+                updateSavingsFutureAmount();
+            });
+            // Safety net for IMEs that edit via synthetic backspaces without composition events
+            amountInput.addEventListener('blur', function(e) { _onTxAmountInput(e); });
         }
 
     });
