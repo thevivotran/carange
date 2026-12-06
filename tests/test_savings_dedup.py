@@ -14,6 +14,8 @@ auto-creating a bundle, then again via the savings page. The fix lives in:
     cash_on_hand and asymmetric operating_surplus
 """
 
+from datetime import date, timedelta
+
 
 # ── Helpers ────────────────────────────────────────────────────────────────
 
@@ -28,7 +30,8 @@ def _bundle_payload(**overrides):
         "future_amount": 21_500_000,
         "interest_rate": 7.0,
         "start_date": "2025-12-01",
-        "maturity_date": "2026-12-01",
+        # Must not be in the past (API rejects it), so keep it relative to today
+        "maturity_date": (date.today() + timedelta(days=365)).isoformat(),
     }
     base.update(overrides)
     return base
