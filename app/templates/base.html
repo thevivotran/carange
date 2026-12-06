@@ -1157,11 +1157,7 @@
         try {
             if (!categories.length) {
                 var response = await fetch('/api/categories/');
-                categories = await response.json();
-                // Sort with Vietnamese collation: the DB's en_US order puts Ă/Â/Đ/Ơ/Ư
-                // names after Z instead of next to their base letter.
-                var viCollator = new Intl.Collator('vi', { sensitivity: 'base' });
-                categories.sort(function(a, b) { return viCollator.compare(a.name, b.name); });
+                categories = await response.json();  // already in Vietnamese order (vi_sort_key)
             }
 
             var type = document.querySelector('input[name="type"]:checked');

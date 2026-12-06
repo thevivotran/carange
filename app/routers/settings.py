@@ -42,6 +42,7 @@ from app.services.sample_data_service import (
     remove_sample_data,
 )
 from app.services.settings_service import get_settings_bulk, set_setting
+from app.services.vi_collation import vi_sort_key
 
 router = APIRouter()
 templates = Jinja2Templates(directory="app/templates")
@@ -151,14 +152,14 @@ def _get_all_settings(db: Session, user_id: int) -> dict:
         },
     )
 
-    expense_categories = (
+    expense_categories = sorted(
         db.query(Category.id, Category.name)
         .filter(
             Category.type == TransactionType.EXPENSE,
             Category.is_active == True,
         )
-        .order_by(Category.name)
-        .all()
+        .all(),
+        key=lambda c: vi_sort_key(c.name),
     )
 
     return {

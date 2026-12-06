@@ -7,6 +7,7 @@ from app.models.database import get_db, Category, Transaction
 from app.models.schemas import Category as CategorySchema, CategoryCreate, CategoryUpdate
 from app.services.dashboard_service import VALID_KPI_ROLES, invalidate_dashboard_cache
 from app.services.template_globals import invalidate_active_categories_cache
+from app.services.vi_collation import vi_sort_key
 
 router = APIRouter()
 
@@ -29,7 +30,7 @@ def get_categories(type: str = None, is_active: bool = None, db: Session = Depen
     if is_active is not None:
         query = query.filter(Category.is_active == is_active)
 
-    results = query.order_by(Category.type, Category.name).all()
+    results = sorted(query.all(), key=lambda r: (r[0].type.value, vi_sort_key(r[0].name)))
     categories = []
     for cat, count in results:
         cat.transaction_count = count

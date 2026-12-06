@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.models.database import Category, Transaction, get_db
 from app.routers.fragments._helpers import render_fragment
+from app.services.vi_collation import vi_sort_key
 
 router = APIRouter()
 
@@ -19,7 +20,7 @@ def review_list(request: Request, db: Session = Depends(get_db)):
         .limit(100)
         .all()
     )
-    categories = db.query(Category).filter(Category.is_active == True).order_by(Category.name).all()
+    categories = sorted(db.query(Category).filter(Category.is_active == True).all(), key=lambda c: vi_sort_key(c.name))
     count = len(transactions)
     return render_fragment(
         request,

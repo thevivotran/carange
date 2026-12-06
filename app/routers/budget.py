@@ -13,6 +13,7 @@ from app.models.schemas import (
 from app.services.budget_service import compute_budget_rows, suggest_budget_amounts
 from app.services.dashboard_service import invalidate_dashboard_cache
 from app.services.fiscal_period import fiscal_window, get_month_start_day
+from app.services.vi_collation import vi_sort_key
 
 _compute_rows = compute_budget_rows
 
@@ -31,7 +32,9 @@ def get_budget_rows(year_month: str, db: Session = Depends(get_db)):
 def get_budget_suggestions(year_month: str, db: Session = Depends(get_db)):
     """Every active expense category with a suggested monthly amount from recent spending."""
     suggestions = suggest_budget_amounts(db, year_month)
-    cats = db.query(Category).filter(Category.id.in_(list(suggestions))).order_by(Category.name).all()
+    cats = sorted(
+        db.query(Category).filter(Category.id.in_(list(suggestions))).all(), key=lambda c: vi_sort_key(c.name)
+    )
     return [
         {
             "category_id": c.id,
@@ -61,7 +64,9 @@ def get_unbudgeted_categories(year_month: str, db: Session = Depends(get_db)):
     query = db.query(Category).filter(Category.type == TransactionType.EXPENSE)
     if budgeted_ids:
         query = query.filter(~Category.id.in_(budgeted_ids))
-    return [{"id": c.id, "name": c.name, "color": c.color} for c in query.order_by(Category.name).all()]
+    return [
+        {"id": c.id, "name": c.name, "color": c.color} for c in sorted(query.all(), key=lambda c: vi_sort_key(c.name))
+    ]
 
 
 @router.post("/", response_model=BudgetAllocationRecord)

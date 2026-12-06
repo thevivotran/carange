@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 
 from app.models.database import Category, SessionLocal, User
+from app.services.vi_collation import vi_sort_key
 
 # Every full-page render (16+ templates extend base.html) calls this global,
 # each previously opening its own SessionLocal() just to list active
@@ -44,7 +45,9 @@ def get_all_active_categories() -> list[Category]:
 
     session = SessionLocal()
     try:
-        categories = session.query(Category).filter(Category.is_active.is_(True)).order_by(Category.name).all()
+        categories = sorted(
+            session.query(Category).filter(Category.is_active.is_(True)).all(), key=lambda c: vi_sort_key(c.name)
+        )
         for c in categories:
             session.expunge(c)
     finally:

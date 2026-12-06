@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.models.database import Category, Transaction, get_db
 from app.routers.fragments._helpers import render_fragment
+from app.services.vi_collation import vi_sort_key
 
 router = APIRouter()
 
@@ -30,7 +31,7 @@ def fragment_categories_rows(
 
     reverse = sort_dir == "desc"
     if sort_col == "name":
-        categories.sort(key=lambda c: c.name.lower(), reverse=reverse)
+        categories.sort(key=lambda c: vi_sort_key(c.name), reverse=reverse)
     elif sort_col == "count":
         categories.sort(key=lambda c: c.transaction_count or 0, reverse=reverse)
     elif sort_col == "status":
