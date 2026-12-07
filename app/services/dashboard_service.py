@@ -39,7 +39,7 @@ _USE_MATVIEW = True  # PostgreSQL is the only supported database
 
 # ── Dashboard cache ───────────────────────────────────────────────────────────
 # In-memory dict for fast within-pod serving. Cross-pod invalidation (by the
-# OCR/email workers running in separate k8s pods) uses a sentinel row written
+# email worker running in a separate k8s pod) uses a sentinel row written
 # to period_rollups so the main app detects external mutations on the next
 # cache hit check.
 #
@@ -260,8 +260,8 @@ def invalidate_dashboard_cache(db: Session = None) -> None:
     """Invalidate the dashboard cache.
 
     Always clears the in-process in-memory dict. When *db* is supplied, also
-    writes a sentinel row to period_rollups so that other pods (OCR worker,
-    email worker) can trigger invalidation in the main app on the next request,
+    writes a sentinel row to period_rollups so that other pods (the email
+    worker) can trigger invalidation in the main app on the next request,
     and schedules an async MATVIEW refresh so the next dashboard load is fast.
     """
     with _cache_lock:

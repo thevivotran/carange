@@ -15,12 +15,10 @@ from email_worker.parsers.vcb import VCBParser
 from email_worker.parsers.uob import UOBParser
 from email_worker.parsers.payoo import PayooParser
 from email_worker.parsers.vnpay import VNPayParser
-from email_worker.parsers.learned import LearnedRegexParser
-from email_worker.parsers.generic import GenericOllamaParser
 
 log = logging.getLogger("email_worker.email_parser")
 
-# Ordered by specificity — LearnedRegexParser before generic LLM fallback
+# Ordered by specificity.
 _PARSERS: list[BaseEmailParser] = [
     VCBParser(),
     UOBParser(),
@@ -29,8 +27,6 @@ _PARSERS: list[BaseEmailParser] = [
     ShopeeParser(),
     GrabParser(),
     TimoParser(),
-    LearnedRegexParser(),
-    GenericOllamaParser(),
 ]
 
 _EMAIL_RE = re.compile(r"[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}")
@@ -126,11 +122,17 @@ def extract_email_parts(raw_message: bytes) -> tuple[str, str, str, str, str]:
 def route_and_parse(
     sender: str, subject: str, body_text: str, body_html: str
 ) -> tuple[list[ParsedEmailTransaction], str]:
-    """Find the first matching parser and return its results + parser name."""
+    """Find the first matching parser and return its results + parser name.
+
+    When no parser yields transactions, the name is that of the first parser
+    that claimed the email (it recognised the sender but found nothing), or
+    "none" when no parser recognises the sender at all.
+    """
     original_sender, clean_body = _unwrap_forwarded(body_text)
     effective_sender = original_sender or sender
     log.debug("route_and_parse: envelope_sender=%s original_sender=%s", sender, original_sender)
 
+    claimed_by = "none"
     for parser in _PARSERS:
         if parser.can_parse(effective_sender, subject, clean_body):
             results = parser.parse(effective_sender, subject, clean_body, body_html)
@@ -138,7 +140,9 @@ def route_and_parse(
             log.info("Parser %s found %d transaction(s)", parser_name, len(results))
             if results:
                 return results, parser_name
-    return [], "none"
+            if claimed_by == "none":
+                claimed_by = parser_name
+    return [], claimed_by
 
 
 def _decode_part(part: Message) -> str:

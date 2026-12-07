@@ -10,3 +10,8 @@ backups/
 .git/
 .claude/
 tests/
+plan/
+scratch/
+docs/
+uploads/
+memory/

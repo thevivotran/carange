@@ -1,0 +1,6 @@
+# Test-only dependencies — not installed in the production image.
+-r requirements.txt
+
+pytest==9.2.0
+pytest-cov==7.1.0
+httpx==0.29.0

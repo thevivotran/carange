@@ -25,7 +25,6 @@ from app.routers import rules as rules_router
 from app.routers import settings as settings_router
 from app.routers import profiles as profiles_router
 from app.routers import forecast as forecast_router
-from app.routers import learned_parsers as learned_parsers_router
 from app.routers import income as income_router
 from app.routers.dashboard import get_dashboard_page_data
 from app.middleware import ProfileMiddleware, SameOriginMiddleware
@@ -142,7 +141,6 @@ app.include_router(rules_router.router, prefix="/api/rules")
 app.include_router(settings_router.router, prefix="/settings")
 app.include_router(profiles_router.router, prefix="/profiles")
 app.include_router(forecast_router.router, prefix="/api/forecast")
-app.include_router(learned_parsers_router.router, prefix="/api")
 app.include_router(income_router.router, prefix="/api/income")
 
 # Fragment routers (HTML partials for HTMX)

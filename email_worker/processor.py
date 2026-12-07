@@ -1,7 +1,9 @@
 """Process one email from the ingest log: parse, commit transactions, notify.
 
-LLMUnavailableError raised by the generic fallback parser propagates to the
-caller — the worker schedules a retry instead of marking the email done.
+An email a parser recognised but could not extract a transaction from is marked
+failed so it surfaces for manual entry (raw copy kept for replay after a parser
+fix). An email no parser recognises (account notices, newsletters) is done with
+zero transactions.
 """
 
 import logging
@@ -35,6 +37,10 @@ def process_email(log_row: EmailIngestLog, raw_message: bytes, db: Session) -> N
 
     parsed, parser_name = route_and_parse(sender, subject, body_text, body_html)
     log_row.parser_name = parser_name
+
+    if not parsed and parser_name != "none":
+        _fail(db, log_row, f"{parser_name} recognised this email but found no transaction — enter it manually")
+        return
 
     if not parsed:
         log.info("Email %s: no transactions found (parser=%s)", log_row.message_id, parser_name)

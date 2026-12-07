@@ -260,27 +260,15 @@ def test_import_job_summary_404_unknown_job(client):
     assert r.status_code == 404
 
 
-def test_import_job_summary_empty_job(client, tmp_path):
+def test_import_job_summary_empty_job(client, db_session):
     """A job with no transactions → all counts zero."""
-    import hashlib
-    import os
+    from app.models.database import ImportJob, ImportJobStatus
 
-    img = b"\xff\xd8\xff\xe0" + b"\x00" * 100
-    digest = hashlib.sha256(img).hexdigest()
-    upload_dir = os.getenv("UPLOAD_DIR", "uploads")
-    os.makedirs(upload_dir, exist_ok=True)
-    fpath = os.path.join(upload_dir, digest + ".jpg")
-    with open(fpath, "wb") as f:
-        f.write(img)
+    job = ImportJob(filename="test.jpg", file_path="test.jpg", image_hash="e" * 64, status=ImportJobStatus.DONE)
+    db_session.add(job)
+    db_session.commit()
 
-    from io import BytesIO
-
-    r = client.post(
-        "/api/import/jobs",
-        files=[("files", ("test.jpg", BytesIO(img), "image/jpeg"))],
-    )
-    job = r.json()[0]
-    s = client.get(f"/api/import/jobs/{job['id']}/summary").json()
+    s = client.get(f"/api/import/jobs/{job.id}/summary").json()
     assert s["total"] == 0
     assert s["auto_approved"] == 0
     assert s["needs_review"] == 0
@@ -347,12 +335,12 @@ def test_import_job_summary_counts_correctly(client, cats, db_session):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Group 5 — OCR threshold is configurable
+# Group 5 — review threshold is configurable
 # ─────────────────────────────────────────────────────────────────────────────
 
 
-def test_ocr_review_threshold_default_is_0_95():
-    """REVIEW_THRESHOLD default must be 0.95 so high-confidence OCR results auto-approve."""
-    from ocr_worker.processor import REVIEW_THRESHOLD
+def test_review_threshold_default_is_0_95():
+    """REVIEW_THRESHOLD default must be 0.95 so high-confidence parsed results auto-approve."""
+    from app.services.ingest_service import REVIEW_THRESHOLD
 
     assert REVIEW_THRESHOLD == 0.95

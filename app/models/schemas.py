@@ -615,21 +615,6 @@ class TransactionAuditLogEntry(BaseModel):
 
 
 # Import Job Schemas
-class ImportJobCreate(BaseModel):
-    filename: str
-    file_path: str
-    image_hash: str
-    source_hint: Optional[ImportSource] = None
-
-
-class ImportJobUpdate(BaseModel):
-    status: Optional[ImportJobStatus] = None
-    detected_source: Optional[ImportSource] = None
-    error_message: Optional[str] = None
-    transaction_count: Optional[int] = None
-    processed_at: Optional[datetime] = None
-
-
 class ImportJob(BaseModel):
     id: int
     filename: str

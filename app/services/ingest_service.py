@@ -1,6 +1,6 @@
 """Shared transaction ingest pipeline.
 
-All automatic ingestion paths (OCR worker, email worker) call
+The automatic ingestion path (email worker) calls
 commit_ingest_batch() so dedup, rule application, and anomaly detection
 are consistent regardless of source.
 """
@@ -14,7 +14,6 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from app.models.database import Category, Transaction, TransactionType
-from app.services import ollama as _ollama
 from app.services.rules_service import RuleAction, apply_rules, load_active_rules
 from app.services.transaction_service import (
     ANOMALY_MIN_SAMPLES,  # noqa: F401 -- re-exported for existing test imports
@@ -166,7 +165,7 @@ def _is_anomaly(db: Session, item: IngestItem, category_id: int) -> bool:
 def _resolve_category(
     db: Session, item: IngestItem, cache: Optional[dict[TransactionType, list[Category]]] = None
 ) -> Optional[int]:
-    """Resolve category: hint match → Ollama LLM → keyword fallback → first active.
+    """Resolve category: hint match → keyword fallback → first active.
 
     ``cache`` (keyed by tx_type) lets callers batching many items reuse one
     active-categories query per type instead of one per item.
@@ -187,32 +186,7 @@ def _resolve_category(
             if item.category_hint.lower() in cat.name.lower():
                 return cat.id
 
-    # 2. LLM
-    if _ollama.is_enabled() and item.description:
-        cat_names = ", ".join(c.name for c in active)
-        result = _ollama.generate_sync(
-            prompt=(
-                f"Transaction type: {item.tx_type}\n"
-                f"Description: {item.description}\n"
-                f"Amount: {item.amount:.0f} VND\n\n"
-                f"Available categories: {cat_names}\n\n"
-                "Reply with ONLY the category name that best fits. No explanation."
-            ),
-            system=(
-                "You are a Vietnamese personal finance assistant. "
-                "Categorize transactions accurately. "
-                "Reply with exactly one category name from the provided list."
-            ),
-        )
-        if result:
-            for cat in active:
-                if cat.name.lower() == result.strip().lower():
-                    return cat.id
-            for cat in active:
-                if cat.name.lower() in result.lower():
-                    return cat.id
-
-    # 3. Keyword fallback → "Others"
+    # 2. Keyword fallback → "Others"
     for cat in active:
         if "khác" in cat.name.lower() or "others" in cat.name.lower():
             return cat.id

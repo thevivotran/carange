@@ -478,19 +478,6 @@
         .dark .note-card:hover   { background: #334155 !important; }
         .dark .note-card.selected{ background: rgba(37,99,235,.22) !important; border-left-color: #3b82f6 !important; }
 
-        /* ── Import page job filter tabs ─────────────────── */
-        .dark .job-filter-btn { color: #CBD5E1 !important; border-color: #475569 !important; }
-        .dark .job-filter-btn.active-filter { background: #2563eb !important; color: #fff !important; border-color: #2563eb !important; }
-
-        /* ── Import OCR confidence & status badges ────────── */
-        .dark .status-badge-pending    { background: rgba(107,114,128,.22); color: #94A3B8; }
-        .dark .status-badge-processing { background: rgba(245,158,11,.22);  color: #fbbf24; }
-        .dark .status-badge-done       { background: rgba(16,185,129,.22);  color: #34d399; }
-        .dark .status-badge-failed     { background: rgba(239,68,68,.22);   color: #f87171; }
-        .dark .conf-high               { background: rgba(16,185,129,.22);  color: #34d399; }
-        .dark .conf-medium             { background: rgba(245,158,11,.22);  color: #fbbf24; }
-        .dark .conf-review             { background: rgba(249,115,22,.22);  color: #fb923c; }
-
         /* ── Required field asterisk ─────────────────────── */
         .field-required::after { content: ' *'; color: #ef4444; }
 
@@ -867,25 +854,6 @@
             Alpine.store('confirm').show(message, confirmLabel, confirmClass)
                 .then(function(ok) { if (ok) onConfirm(); });
         }
-
-        // ── Paste a screenshot (Ctrl/⌘+V) ─────────────────────────────────────
-        // Returns the image files on a paste event, renamed so two pastes of
-        // "image.png" don't look like duplicates. Empty when the user is typing
-        // into a field (a normal text paste) or the clipboard has no image.
-        window.imagesFromPaste = function(e) {
-            var t = e.target;
-            if (t && t.closest && t.closest('input, textarea, [contenteditable]')) return [];
-            var items = (e.clipboardData && e.clipboardData.items) || [];
-            var files = [];
-            Array.prototype.forEach.call(items, function(it) {
-                if (it.kind !== 'file' || !/^image\//.test(it.type)) return;
-                var f = it.getAsFile();
-                if (!f) return;
-                var ext = (f.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
-                files.push(new File([f], 'pasted-' + Date.now() + '-' + files.length + '.' + ext, { type: f.type }));
-            });
-            return files;
-        };
 
         // ── List pages: no filter bar while nothing exists yet ─────────────────
         // A grid fragment marks its empty state with data-list-empty only when no

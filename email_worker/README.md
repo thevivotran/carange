@@ -33,9 +33,14 @@ transactions, and feeds them into Carange's review pipeline. Runs as a separate 
 5. Routes the cleaned body through an ordered chain of source-specific parsers
    (`route_and_parse`); the first parser that recognises the sender/subject/body wins:
 
-   `VCB → UOB → Payoo → VNPay → Shopee → Grab → Timo → LearnedRegex → GenericOllama`
+   `VCB → UOB → Payoo → VNPay → Shopee → Grab → Timo`
 
-6. Parsed transactions go through the same dedup → rules → review pipeline as OCR imports
+   An email a parser recognises but can't extract a transaction from (e.g. a Grab receipt
+   in a new layout) is marked `failed` and shows on **Import → Email Receipts** for manual
+   entry; its raw copy is kept so it can be reprocessed once the parser is fixed. An email
+   no parser recognises (account notices, newsletters) is `done` with 0 transactions.
+
+6. Parsed transactions go through the shared dedup → rules → review pipeline
    (`app.services.ingest_service.commit_ingest_batch`), landing in the Review Inbox unless
    confidence is high enough to auto-approve.
 
@@ -50,28 +55,6 @@ transactions, and feeds them into Carange's review pipeline. Runs as a separate 
 | `ShopeeParser` | Shopee orders/payments |
 | `GrabParser` | Grab Bike/Car/Food/Express (extracts pickup→dropoff route from HTML) |
 | `TimoParser` | Timo debit/credit |
-| `LearnedRegexParser` | Regex patterns previously learned per sender domain (see below) |
-| `GenericOllamaParser` | LLM fallback (vLLM) for unrecognised senders |
-
-### Learned patterns
-
-When the generic LLM fallback successfully extracts a transaction from a sender it hasn't
-seen a dedicated parser for, it fires a second LLM call to derive regex patterns for that
-sender's format and saves them to the `learned_patterns` **database table** (keyed by
-sender domain) — they survive pod restarts and ride along with the regular DB backups. On
-subsequent emails from the same domain, `LearnedRegexParser` applies those patterns first,
-skipping the LLM call entirely.
-
-Pattern lifecycle: every successful match bumps `success_count` and resets the
-`failure_count` streak; after **5 consecutive misses** (sender changed their template) the
-patterns are dropped so the LLM re-learns the new format on the next email.
-
-### AI parser human approval gate
-
-LLM-generated regex parsers (both from the email worker's `GenericOllamaParser` and the
-OCR worker's AI fallback loop) require **manual approval** before they activate. A
-security gate prevents AI-generated code from running without a human reviewing it first.
-Approvals can be managed via **Import → Email Receipts** → Approved Parsers.
 
 ### Retry & failure handling
 
@@ -81,10 +64,6 @@ IMAP mailbox state:
 - Processing failures schedule a retry with exponential backoff (1 min, 2 min, 4 min, …)
   via `retry_after` / `retry_count`; after `MAX_EMAIL_RETRIES` the row is marked `failed`
   and its raw copy is kept for manual reprocessing.
-- **LLM unavailable is not a failure**: when no dedicated parser matches and the vLLM
-  fallback is unreachable (e.g. the GPU node is powered off), the email stays `pending`
-  and is retried every `LLM_RETRY_MIN` minutes *without* consuming retry attempts — it is
-  processed automatically once the model is back.
 - Rows stuck in `pending` with no `retry_after` (worker crashed mid-processing) are
   reclaimed after `STUCK_TIMEOUT_MIN` and retried from the stored copy.
 - A liveness file at `/tmp/worker_alive` is touched at least every ~60 s for the
@@ -110,9 +89,6 @@ cycle; host/credential/folder changes trigger a clean reconnect).
 | `POLL_INTERVAL` | `300` | Seconds between polls when IDLE is unavailable |
 | `STUCK_TIMEOUT_MIN` | `30` | Minutes before a crashed `pending` row is reclaimed |
 | `MAX_EMAIL_RETRIES` | `3` | Retry attempts (exponential backoff) before permanent failure |
-| `LLM_RETRY_MIN` | `30` | Minutes between retries while the LLM fallback is unreachable |
-| `OLLAMA_URL` | — | vLLM endpoint for the generic fallback parser (unset = emails from unknown senders wait for it) |
-| `OLLAMA_MODEL` | `Qwen3.6-35B-A3B` | Model name served by vLLM |
 
 Set up a Gmail filter that forwards bank/payment notification emails to the watched mailbox
 (or watches the inbox directly), and create an [App Password](https://myaccount.google.com/apppasswords)
@@ -134,5 +110,6 @@ DATABASE_URL=postgresql://carange:***@localhost:5432/carange \
   python -m email_worker.worker
 ```
 
-It shares the main app's database and `requirements.txt`; worker-specific dependencies
-(`beautifulsoup4`, `lxml`, `imapclient`) live in `email_worker/requirements.txt`.
+It shares the main app's database, `requirements.txt` and container image
+(`ghcr.io/thevivotran/carange`) — in Kubernetes/compose it is the same image started with
+`python -m email_worker.worker`.

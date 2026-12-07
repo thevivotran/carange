@@ -18,9 +18,4 @@ soupsieve==4.1.4  # transitive dep of beautifulsoup4 — pinned to patch CVE-202
 urllib3==2.8.0  # transitive dep of requests — pinned to patch chunked-response DoS advisories (fixed in 2.8.0)
 lxml==6.2.1
 imapclient==4.3.0
-
-# Testing
-pytest==9.2.0
-pytest-cov==7.1.0
-httpx==0.29.0
-anyio==4.16.0  # transitive dep of httpx/starlette — pinned to patch a TLS cert spoofing advisory (fixed in 4.14.2)
+anyio==4.16.0  # transitive dep of starlette — pinned to patch a TLS cert spoofing advisory (fixed in 4.14.2)

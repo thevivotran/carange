@@ -4,7 +4,7 @@
 {% block content %}
 <div class="p-6 pb-28 max-w-5xl mx-auto">
     {% from "partials/_list_page.html" import list_header %}
-    {% set _subtitle %}Auto-classify transactions on every email and OCR import by matching description, amount, or source.{% endset %}
+    {% set _subtitle %}Auto-classify transactions on every email import by matching description, amount, or source.{% endset %}
     {% call list_header("Rules", _subtitle) %}
         <button onclick="openCreateModal()"
                 class="bg-brand-solid text-white px-5 py-2.5 rounded-lg hover:bg-brand-solid-hover transition flex items-center gap-2">

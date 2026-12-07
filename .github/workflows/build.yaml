@@ -16,9 +16,6 @@ on:
 
 env:
   IMAGE: ghcr.io/thevivotran/carange
-  IMAGE_WORKER: ghcr.io/thevivotran/carange-ocr-worker
-  IMAGE_EMAIL_WORKER: ghcr.io/thevivotran/carange-email-worker
-  IMAGE_NOTIFY_WORKER: ghcr.io/thevivotran/carange-notify-worker
   PYTHON_VERSION: "3.12"   # must match Dockerfile
 
 jobs:
@@ -28,9 +25,6 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       app: ${{ steps.filter.outputs.app }}
-      worker: ${{ steps.filter.outputs.worker }}
-      email_worker: ${{ steps.filter.outputs.email_worker }}
-      notify_worker: ${{ steps.filter.outputs.notify_worker }}
     steps:
       - uses: actions/checkout@v7
       - uses: dorny/paths-filter@v4
@@ -40,24 +34,11 @@ jobs:
             app:
               - 'app/**'
               - 'main.py'
+              - 'email_worker/**'
+              - 'notify_worker/**'
               - 'requirements.txt'
               - 'Dockerfile'
               - 'alembic/**'
-            worker:
-              - 'ocr_worker/**'
-              - 'requirements.txt'
-            email_worker:
-              - 'email_worker/**'
-              - 'app/services/**'
-              - 'app/models/**'
-              - 'app/notify/**'
-              - 'requirements.txt'
-            notify_worker:
-              - 'notify_worker/**'
-              - 'app/services/**'
-              - 'app/models/**'
-              - 'app/notify/**'
-              - 'requirements.txt'
 
   # ── 1. Lint ───────────────────────────────────────────────────────────────────
   lint:
@@ -113,12 +94,12 @@ jobs:
           cache: pip
 
       - name: Install dependencies
-        run: pip install -r requirements.txt
+        run: pip install -r requirements-dev.txt
 
       - name: Audit dependencies for CVEs
         run: |
           pip install pip-audit
-          pip-audit -r requirements.txt
+          pip-audit -r requirements-dev.txt
 
       - name: Fresh migration against carange_test
         run: alembic upgrade head
@@ -132,7 +113,7 @@ jobs:
       - name: Run test suite with coverage
         run: pytest --cov=app --cov-report=term-missing --cov-fail-under=95
 
-  # ── 3. Build & push (main branch only, app files changed) ────────────────────
+  # ── 3. Build & push the one image (main branch only, app files changed) ────────────────────
   build:
     name: Build & Push
     needs: [test, changes]
@@ -200,6 +181,9 @@ jobs:
           echo "Health response: $RESPONSE"
           echo "$RESPONSE" | grep -q '"status":"ok"'
 
+          # The email and notify workers run from this same image with a different command
+          docker run --rm carange:smoke python -c "import email_worker.worker, notify_worker.worker; print('workers import OK')"
+
           docker stop carange-smoke
           docker rm carange-smoke
 
@@ -209,115 +193,3 @@ jobs:
         run: |
           docker tag carange:smoke "$IMAGE:$TAG"
           docker push "$IMAGE:$TAG"
-
-  # ── 4. Build & push OCR worker image (main branch only, worker files changed) ─
-  build-worker:
-    name: Build & Push OCR Worker
-    needs: [test, changes]
-    if: github.ref == 'refs/heads/main' && (needs.changes.outputs.worker == 'true' || inputs.force_all == 'true')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
-
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: docker/setup-buildx-action@v4
-
-      - uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Generate image tag
-        id: tag
-        run: |
-          TAG="main-$(date -u '+%Y%m%d-%H%M%S')-$(git rev-parse --short HEAD)"
-          echo "value=${TAG}" >> $GITHUB_OUTPUT
-
-      - name: Build and push OCR worker image
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          file: ocr_worker/Dockerfile
-          push: true
-          tags: ${{ env.IMAGE_WORKER }}:${{ steps.tag.outputs.value }}
-          # PaddleOCR layer is large — GHA cache prevents re-downloading on every build.
-          cache-from: type=gha,scope=ocr-worker
-          cache-to: type=gha,mode=max,scope=ocr-worker
-
-  # ── 5. Build & push email worker image ───────────────────────────────────────
-  build-email-worker:
-    name: Build & Push Email Worker
-    needs: [test, changes]
-    if: github.ref == 'refs/heads/main' && (needs.changes.outputs.email_worker == 'true' || inputs.force_all == 'true')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
-
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: docker/setup-buildx-action@v4
-
-      - uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Generate image tag
-        id: tag
-        run: |
-          TAG="main-$(date -u '+%Y%m%d-%H%M%S')-$(git rev-parse --short HEAD)"
-          echo "value=${TAG}" >> $GITHUB_OUTPUT
-
-      - name: Build and push email worker image
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          file: email_worker/Dockerfile
-          push: true
-          tags: ${{ env.IMAGE_EMAIL_WORKER }}:${{ steps.tag.outputs.value }}
-          cache-from: type=gha,scope=email-worker
-          cache-to: type=gha,mode=max,scope=email-worker
-
-  # ── 6. Build & push notify worker image ──────────────────────────────────────
-  build-notify-worker:
-    name: Build & Push Notify Worker
-    needs: [test, changes]
-    if: github.ref == 'refs/heads/main' && (needs.changes.outputs.notify_worker == 'true' || inputs.force_all == 'true')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
-
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: docker/setup-buildx-action@v4
-
-      - uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Generate image tag
-        id: tag
-        run: |
-          TAG="main-$(date -u '+%Y%m%d-%H%M%S')-$(git rev-parse --short HEAD)"
-          echo "value=${TAG}" >> $GITHUB_OUTPUT
-
-      - name: Build and push notify worker image
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          file: notify_worker/Dockerfile
-          push: true
-          tags: ${{ env.IMAGE_NOTIFY_WORKER }}:${{ steps.tag.outputs.value }}
-          cache-from: type=gha,scope=notify-worker
-          cache-to: type=gha,mode=max,scope=notify-worker

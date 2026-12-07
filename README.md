@@ -9,8 +9,8 @@ savings, investment projects, budget, and assets. Built with FastAPI and Postgre
 to feel native on your phone and your desktop alike. Runs as Docker containers — at home,
 on a NAS, or on a k3s cluster.
 
-Auto-import via email forwarding and OCR screenshots, push notifications via Telegram,
-and AI-powered budget digests — all optional, all self-contained.
+Auto-import via bank and merchant receipt emails, push notifications via Telegram —
+all optional, all self-contained.
 
 <p align="center">
   <img src="docs/images/dashboard-desktop-light.png" alt="Carange dashboard on desktop" width="68%">
@@ -33,9 +33,9 @@ and AI-powered budget digests — all optional, all self-contained.
   recurring templates, pending project milestones, maturing savings, and budget headroom.
   Surfaces the projected low point and shortfall warnings.
 
-- **Auto-import, not manual entry** — forward bank emails or upload payment-app screenshots;
-  Ollama vision + PaddleOCR 3.x parsers turn them into transactions that land in a Review
-  Inbox for a quick confirm. AI fallback loop handles unfamiliar bank formats.
+- **Auto-import, not manual entry** — forward bank and merchant emails; per-source parsers
+  turn them into transactions that land in a Review Inbox for a quick confirm. Receipts a
+  parser can't read are flagged on the Import page for manual entry.
 
 - **Custom fiscal month** — configure your pay-cycle start day (1–28). Monthly KPIs and
   budgets run from that day to the day before it in the next month.
@@ -70,24 +70,24 @@ Cash-flow Forecast, and more).
 │                    │              Tailwind + Chart.js)   │
 │              PostgreSQL                                  │
 │                    │                                     │
-│         ┌──────────┼──────────┐                          │
-│         ▼          ▼          ▼                          │
-│   OCR Worker   Email W.   Notify Worker                  │
-│   (PaddleOCR   (IMAP      (Telegram event queue)         │
-│    /Ollama)     poll)                                    │
+│              ┌─────┴─────┐                               │
+│              ▼           ▼                               │
+│        Email Worker   Notify Worker                      │
+│        (IMAP poll)    (Telegram event queue)             │
 └──────────────────────────────────────────────────────────┘
 ```
 
-| Component | Image | Role |
-|-----------|-------|------|
-| `carange` | `ghcr.io/thevivotran/carange` | FastAPI web app |
-| `carange-ocr-worker` | `ghcr.io/thevivotran/carange-ocr-worker` | OCR import pipeline ([details](ocr_worker/README.md)) |
-| `carange-email-worker` | `ghcr.io/thevivotran/carange-email-worker` | Email ingestion pipeline ([details](email_worker/README.md)) |
-| `carange-notify-worker` | (built into app image) | Durable Telegram notification queue ([details](notify_worker/README.md)) |
+All three processes run from **one image**, `ghcr.io/thevivotran/carange`, with a different
+command:
+
+| Process | Command | Role |
+|---------|---------|------|
+| Web app | `uvicorn main:app` (image default) | FastAPI web app |
+| Email worker | `python -m email_worker.worker` | Email ingestion pipeline ([details](email_worker/README.md)) |
+| Notify worker | `python -m notify_worker.worker` | Durable Telegram notification queue ([details](notify_worker/README.md)) |
 
 **Stack:** FastAPI · SQLAlchemy · Pydantic v2 · PostgreSQL · Alembic · Jinja2 ·
-HTMX · Alpine.js · Tailwind CSS · Chart.js · Font Awesome · PaddleOCR 3.x ·
-Ollama · Telegram Bot API
+HTMX · Alpine.js · Tailwind CSS · Chart.js · Font Awesome · Telegram Bot API
 
 ---
 
@@ -115,10 +115,8 @@ The compose file ships with the extras commented out — uncomment what you need
 
 | Feature | What to configure |
 |---------|-------------------|
-| Screenshot import (OCR) | Uncomment the `ocr_worker` service |
 | Bank email import | Uncomment the `email_worker` service + set `IMAP_*` variables |
-| LLM fallback for OCR/email parsing of unrecognized formats | Set `OLLAMA_URL` (and optionally `OLLAMA_MODEL`) to an OpenAI-compatible endpoint — optional, both pipelines fall back to regex/PaddleOCR parsing without it |
-| Push notifications | Set `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` (and `APP_URL` for deep links) |
+| Push notifications | Uncomment the `notify_worker` service + set `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` (and `APP_URL` for deep links) |
 
 After install, open **Settings** in the app to pick a **display currency** (VND/USD/EUR)
 and a **dashboard layout** (Simple/Standard/Full) that matches your family's comfort level.
@@ -148,7 +146,7 @@ Found a security issue? See [`SECURITY.md`](SECURITY.md) for how to report it.
 ```bash
 git clone git@github.com:thevivotran/carange.git
 cd carange
-uv sync                      # or: pip install -r requirements.txt
+uv sync                      # or: pip install -r requirements-dev.txt
 python main.py               # → http://localhost:6868
 ```
 
@@ -157,13 +155,11 @@ python main.py               # → http://localhost:6868
 | Variable | Default | Purpose |
 |----------|---------|---------|
 | `DATABASE_URL` | `postgresql://carange:***@localhost:5432/carange` | PostgreSQL connection string |
-| `UPLOAD_DIR` | `uploads` | Screenshot storage for OCR jobs |
+| `UPLOAD_DIR` | `uploads` | Where historic screenshot imports are stored (read-only since OCR was retired) |
 | `TELEGRAM_BOT_TOKEN` | — | Telegram push notifications |
 | `TELEGRAM_CHAT_ID` | — | Target chat ID for notifications |
 | `TELEGRAM_HIDE_AMOUNTS` | `false` | Spoiler‑hide amounts in notifications |
 | `APP_URL` | — | Public URL for Telegram deep‑links (e.g. `https://carange.example.com`) |
-| `OLLAMA_URL` | — | Ollama endpoint (e.g. `http://localhost:11434`) |
-| `OLLAMA_MODEL` | `llama3.1` | LLM model for OCR vision / email parser fallback |
 | `REVIEW_THRESHOLD` | `0.95` | Confidence below which a tx enters the Review Inbox |
 
 ```bash
@@ -202,8 +198,8 @@ images → FluxCD detects the new tags and rolls out the updated pods automatica
   with inline action buttons, spoiler‑hide for amounts, and daily Pulse digest
 - **Deep links** — Telegram messages link directly to the transaction detail
   drawer via `?focus=<tx_id>`
-- **PaddleOCR 3.x upgrade** — Vietnamese bank‑specific parsers with AI fallback
-  loop for unfamiliar formats
+- **One image, no AI** — retired screenshot OCR and the LLM fallbacks; web app, email
+  worker and notify worker now ship as a single ~245 MB image
 - **Database migration** — migrated from SQLite to PostgreSQL; Alembic for schema
   migrations
 

@@ -1,4 +1,4 @@
-"""Integration health: is email import / OCR / Telegram working, from what workers recorded."""
+"""Integration health: is email import / Telegram working, from what workers recorded."""
 
 import imaplib
 from datetime import datetime, timedelta, timezone
@@ -8,8 +8,6 @@ import pytest
 
 from app.models.database import (
     EmailIngestLog,
-    ImportJob,
-    ImportJobStatus,
     NotificationEvent,
     NotificationEventStatus,
 )
@@ -38,7 +36,7 @@ def test_not_configured_when_credentials_missing(db_session):
     h = _by_name(db_session)
     assert h["email"]["status"] == "not_configured"
     assert h["telegram"]["status"] == "not_configured"
-    assert h["ocr"]["status"] == "ok"  # nothing uploaded yet is not a failure
+    assert "ocr" not in h  # screenshot OCR retired
 
 
 def test_ok_warning_error_states(db_session):
@@ -64,17 +62,7 @@ def test_error_when_failing_and_no_recent_success(db_session):
     assert _by_name(db_session)["email"]["status"] == "error"
 
 
-def test_ocr_and_telegram_sources(db_session):
-    db_session.add(
-        ImportJob(
-            filename="a.png",
-            file_path="a.png",
-            image_hash="1" * 64,
-            status=ImportJobStatus.FAILED,
-            error_message="no text",
-            processed_at=NOW - timedelta(hours=1),
-        )
-    )
+def test_telegram_source(db_session):
     set_setting(db_session, "telegram_bot_token", "t")
     set_setting(db_session, "telegram_chat_id", "1")
     db_session.add(
@@ -84,7 +72,6 @@ def test_ocr_and_telegram_sources(db_session):
     )
     db_session.commit()
     h = _by_name(db_session)
-    assert h["ocr"]["status"] == "error" and h["ocr"]["last_error"] == "no text"
     assert h["telegram"]["status"] == "ok"
 
 
@@ -178,31 +165,6 @@ def test_email_worker_silent_is_a_failure(db_session):
     h = _by_name(db_session)["email"]
     assert h["status"] == "warning"  # last check 3 h ago: failing, but succeeded within 24 h
     assert "hasn't checked" in h["last_error"]
-
-
-def test_stuck_pending_jobs_flag_a_down_worker(db_session):
-    db_session.add(
-        ImportJob(
-            filename="x.png",
-            file_path="x.png",
-            image_hash="h1",
-            status=ImportJobStatus.DONE,
-            processed_at=NOW - timedelta(days=3),
-        )
-    )
-    db_session.add(
-        ImportJob(
-            filename="y.png",
-            file_path="y.png",
-            image_hash="h2",
-            status=ImportJobStatus.PENDING,
-            created_at=NOW - timedelta(hours=2),
-        )
-    )
-    db_session.commit()
-    h = _by_name(db_session)["ocr"]
-    assert h["status"] == "error"
-    assert "1 screenshot(s) waiting" in h["last_error"]
 
 
 def test_scheduled_notification_retry_is_not_stuck(db_session):

@@ -34,42 +34,35 @@ services:
       # --- Optional: Telegram push notifications ---
       # - TELEGRAM_BOT_TOKEN=
       # - TELEGRAM_CHAT_ID=
-      # --- Optional: AI budget insights (requires a self-hosted LLM, e.g. Ollama) ---
-      # - OLLAMA_URL=http://your-llm-server:11434
-      # - OLLAMA_MODEL=llama3.1
     depends_on:
       postgres:
         condition: service_healthy
     restart: unless-stopped
 
-  # Optional OCR worker — uncomment to enable screenshot import
-  # ocr_worker:
-  #   build:
-  #     context: .
-  #     dockerfile: ocr_worker/Dockerfile
-  #   volumes:
-  #     - carange_data:/data
-  #   environment:
-  #     - DATABASE_URL=postgresql://carange:carange@postgres:5432/carange
-  #     - UPLOAD_DIR=/data/uploads
-  #   depends_on:
-  #     postgres:
-  #       condition: service_healthy
-  #   restart: unless-stopped
+  # Optional workers — same image as the app, different command.
 
-  # Optional Email worker — uncomment to enable bank email ingestion
+  # Email worker: ingests bank/merchant receipt emails over IMAP.
   # email_worker:
-  #   build:
-  #     context: .
-  #     dockerfile: email_worker/Dockerfile
-  #   volumes:
-  #     - carange_data:/data
+  #   build: .
+  #   command: ["python", "-m", "email_worker.worker"]
   #   environment:
   #     - DATABASE_URL=postgresql://carange:carange@postgres:5432/carange
   #     - IMAP_HOST=imap.gmail.com
   #     - IMAP_USER=
   #     - IMAP_PASSWORD=   # Gmail App Password (requires 2FA enabled)
-  #     - OLLAMA_URL=      # vLLM endpoint for the LLM fallback parser (optional)
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #   restart: unless-stopped
+
+  # Notify worker: delivers Telegram notifications.
+  # notify_worker:
+  #   build: .
+  #   command: ["python", "-m", "notify_worker.worker"]
+  #   environment:
+  #     - DATABASE_URL=postgresql://carange:carange@postgres:5432/carange
+  #     - TELEGRAM_BOT_TOKEN=
+  #     - TELEGRAM_CHAT_ID=
   #   depends_on:
   #     postgres:
   #       condition: service_healthy

@@ -8,7 +8,7 @@ issues, bug reports, and pull requests are welcome.
 ```bash
 git clone git@github.com:thevivotran/carange.git
 cd carange
-uv sync                              # or: pip install -r requirements.txt
+uv sync                              # or: pip install -r requirements-dev.txt
 python main.py                       # → http://localhost:6868
 ```
 
@@ -71,7 +71,7 @@ New features and bug fixes should include tests. CI enforces a minimum of 95% co
 
 **~1,080 tests** across 42+ modules covering:
 - Route handlers, services, models, fragments
-- OCR and email worker logic
+- Email and notify worker logic
 - Telegram notification formatting
 - Budget, forecast, fiscal period, Pulse
 - Schema sync (ORM vs Alembic migrations)

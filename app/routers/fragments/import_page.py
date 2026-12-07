@@ -1,3 +1,5 @@
+"""Import page fragments: the Email Receipts log and reprocessing failed emails."""
+
 from collections import OrderedDict
 from datetime import date, datetime, timedelta, timezone
 from typing import Optional
@@ -6,26 +8,11 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
-from app.models.database import EmailIngestLog, ImportJob, ImportJobStatus, ImportSource, Transaction, get_db
+from app.models.database import EmailIngestLog, get_db
 from app.routers.fragments._helpers import render_fragment
 from app.services.settings_service import get_setting
 
 router = APIRouter()
-
-
-def _humanize_error(msg: str) -> str:
-    if not msg:
-        return ""
-    m = msg.lower()
-    if "date" in m or "ngày" in m:
-        return "Couldn't read the transaction date. Try a clearer screenshot."
-    if any(w in m for w in ("amount", "price", "money", "số tiền")):
-        return "Couldn't read the amount. Try cropping closer to the numbers."
-    if "timeout" in m or "timed out" in m:
-        return "Processing timed out. Try again or add the transaction manually."
-    if any(w in m for w in ("unsupported", "format", "layout")):
-        return "Image layout not recognised. Try setting the source hint manually."
-    return "Processing failed. Try a clearer image or add the transaction manually."
 
 
 def _group_by_date(items, date_attr: str = "created_at"):
@@ -50,75 +37,6 @@ def _group_by_date(items, date_attr: str = "created_at"):
                 label = d.strftime("%d %b %Y")
         groups.setdefault(label, []).append(item)
     return list(groups.items())
-
-
-@router.get("/jobs")
-def fragment_import_jobs(
-    request: Request,
-    status: Optional[str] = None,
-    search: Optional[str] = None,
-    db: Session = Depends(get_db),
-):
-    query = db.query(ImportJob).order_by(ImportJob.created_at.desc())
-    if status and status != "all":
-        try:
-            query = query.filter(ImportJob.status == ImportJobStatus(status))
-        except ValueError:
-            pass
-    if search:
-        query = query.filter(ImportJob.filename.ilike(f"%{search}%"))
-    jobs = query.limit(100).all()
-
-    for job in jobs:
-        if job.source_hint and isinstance(job.source_hint, ImportSource):
-            job.source_hint = job.source_hint.value
-        if job.detected_source and isinstance(job.detected_source, ImportSource):
-            job.detected_source = job.detected_source.value
-
-    has_active = any(j.status in (ImportJobStatus.PENDING, ImportJobStatus.PROCESSING) for j in jobs)
-
-    return render_fragment(
-        request,
-        "partials/import/_job_list.html",
-        {
-            "jobs": jobs,
-            "grouped_jobs": _group_by_date(jobs, "created_at"),
-            "has_active": has_active,
-            "status_filter": status or "all",
-            "search": search or "",
-            "humanize_error": _humanize_error,
-            "ImportJobStatus": ImportJobStatus,
-        },
-    )
-
-
-@router.get("/{job_id}/transactions")
-def fragment_job_transactions(
-    request: Request,
-    job_id: int,
-    db: Session = Depends(get_db),
-):
-    txs = (
-        db.query(Transaction)
-        .filter(Transaction.import_job_id == job_id)
-        .order_by(Transaction.date.desc())
-        .limit(50)
-        .all()
-    )
-    needs_review_count = sum(1 for t in txs if t.needs_review)
-    scores = [t.confidence_score for t in txs if t.confidence_score is not None]
-    avg_conf = sum(scores) / len(scores) if scores else None
-
-    return render_fragment(
-        request,
-        "partials/import/_transactions.html",
-        {
-            "txs": txs,
-            "job_id": job_id,
-            "needs_review_count": needs_review_count,
-            "avg_conf": avg_conf,
-        },
-    )
 
 
 def _email_worker_stats(db: Session) -> dict:

@@ -43,7 +43,7 @@ test-fast:
 .PHONY: audit
 audit:
 	@echo "── pip-audit ─────────────────────────────────────────────────────"
-	$(PYTHON) -m pip_audit -r requirements.txt
+	$(PYTHON) -m pip_audit -r requirements-dev.txt
 	@echo "── pip-audit: uv.lock (what Dependabot scans) ─────────────────────"
 	uv export --frozen --no-hashes --no-emit-project --format requirements-txt | $(PYTHON) -m pip_audit -r /dev/stdin --no-deps --disable-pip
 

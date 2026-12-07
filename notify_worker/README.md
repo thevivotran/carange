@@ -40,7 +40,7 @@ claims each event.
 | Event | Trigger | Behavior |
 |-------|---------|----------|
 | `advance_ping` | Personal advance created/updated | Sends formatted "Personal advance — Created/Updated" card with link to unsettled advances |
-| `tx_ingested` | Transaction imported via email/OCR | "New [Email/OCR]" card with budget bar, View button, and review status |
+| `tx_ingested` | Transaction imported via email | "New Email" card with budget bar, View button, and review status |
 | `review_reminder` | Scheduled daily/periodic | "N transactions pending review" reminder prompt |
 | `budget_alert` | Budget threshold exceeded | Alert card with budget bar, percentage spent, and link to Budget page |
 
@@ -77,7 +77,7 @@ claims each event.
 
 ```bash
 cd carange
-uv sync                              # or: pip install -r requirements.txt
+uv sync                              # or: pip install -r requirements-dev.txt
 DATABASE_URL=postgresql://carange:***@localhost:5432/carange \
   python -m notify_worker.worker
 ```
@@ -85,10 +85,11 @@ DATABASE_URL=postgresql://carange:***@localhost:5432/carange \
 ### Docker
 
 ```bash
-docker build -t carange-notify-worker -f notify_worker/Dockerfile .
+# Same image as the web app, different command
+docker build -t carange .
 docker run \
   -e DATABASE_URL=postgresql://carange:***@postgres:5432/carange \
-  carange-notify-worker
+  carange python -m notify_worker.worker
 ```
 
 ### Docker Compose
@@ -97,9 +98,8 @@ Uncomment the `notify_worker` service in `docker-compose.yml`:
 
 ```yaml
 notify_worker:
-  build:
-    context: .
-    dockerfile: notify_worker/Dockerfile
+  build: .
+  command: ["python", "-m", "notify_worker.worker"]
   environment:
     - DATABASE_URL=postgresql://carange:***@postgres:5432/carange
   depends_on:
@@ -154,7 +154,6 @@ uv run pytest tests/test_notify_worker.py -v
 | File | Purpose |
 |------|---------|
 | `notify_worker/worker.py` | Main worker loop: claiming, building, sending |
-| `notify_worker/Dockerfile` | Container image (python:3.14-slim) |
 | `app/notify/telegram.py` | Message formatting helpers (`_send`, `_fire`, `_build_card_text`, `_budget_bar_line`, `inline_url_keyboard`) |
 | `app/models/database.py` | `NotificationEvent` model + `NotificationEventStatus` enum |
 | `app/services/settings_service.py` | `get_telegram_config()` — resolves credentials from DB or env vars |

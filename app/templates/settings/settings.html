@@ -383,43 +383,6 @@
           </div>
         </form>
       </div>
-      <!-- OCR & AI -->
-      <div class="cg-card rounded-2xl p-6">
-        <div class="flex items-center gap-3 mb-4">
-          <div class="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style="background: var(--brand-subtle)">
-            <i class="fas fa-brain text-brand text-sm"></i>
-          </div>
-          <div>
-            <h4 class="font-semibold text-sm">OCR &amp; AI</h4>
-            <p class="text-xs text-muted">Ollama/vLLM endpoint for vision-based receipt parsing. Leave URL blank to disable.</p>
-          </div>
-        </div>
-        <form hx-post="/settings/ocr"
-              hx-target="#ocr-status"
-              hx-swap="innerHTML">
-          <div class="space-y-4">
-            <div>
-              <label for="setting-ollama-url" class="block text-xs font-medium text-gray-600 mb-1">Ollama URL</label>
-              <input id="setting-ollama-url" name="ollama_url" type="url" value="{{ ollama_url }}"
-                     class="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand"
-                     placeholder="http://ollama.svc:8000">
-            </div>
-            <div>
-              <label for="setting-ollama-model" class="block text-xs font-medium text-gray-600 mb-1">Model Name</label>
-              <input id="setting-ollama-model" name="ollama_model" type="text" value="{{ ollama_model }}"
-                     class="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand"
-                     placeholder="Qwen3.6-35B-A3B">
-            </div>
-          </div>
-          <div class="flex items-center gap-4 mt-5">
-            <button type="submit"
-                    class="px-5 py-2 rounded-xl bg-brand-solid text-white text-sm font-semibold hover:bg-brand-solid-hover transition">
-              Save
-            </button>
-            <span id="ocr-status"></span>
-          </div>
-        </form>
-      </div>
       <!-- Processing Thresholds -->
       <div class="cg-card rounded-2xl p-6">
         <div class="flex items-center gap-3 mb-4">

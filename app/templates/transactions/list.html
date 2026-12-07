@@ -47,7 +47,7 @@
                oninput="clearTimeout(window._txSearchT); window._txSearchT = setTimeout(applyFilters, 400)">
     </div>
 
-    <!-- Import context banner (shown when navigating from import page) -->
+    <!-- Import context banner (shown for ?import_job_id= links to a historic screenshot import) -->
     <div id="import-context-banner" class="hidden mb-4 rounded-xl border px-4 py-3 flex items-center gap-3 text-sm">
         <i id="import-banner-icon" class="fas fa-arrow-left flex-shrink-0"></i>
         <span id="import-banner-text" class="flex-1"></span>
@@ -878,7 +878,7 @@
             title.textContent = 'Needs Review';
             const sub = document.createElement('p');
             sub.className = 'text-xs text-orange-600';
-            sub.textContent = 'This was imported via OCR — verify the details are correct.';
+            sub.textContent = 'This was imported automatically — verify the details are correct.';
             textDiv.appendChild(title);
             textDiv.appendChild(sub);
             banner.appendChild(ico);

@@ -1,3 +1,0 @@
-beautifulsoup4>=4.12
-lxml>=6.1
-imapclient>=3.0

@@ -16,8 +16,6 @@ Covers:
 
 from datetime import date, datetime, timedelta, timezone
 
-import pytest
-from sqlalchemy.orm import sessionmaker
 
 from app.models.database import EmailIngestLog
 
@@ -192,49 +190,6 @@ def test_process_row_marks_failed_after_max_retries(db_session, monkeypatch):
     assert row.raw_size  # raw copy kept for manual reprocessing
 
 
-def test_process_row_llm_unavailable_does_not_consume_retries(db_session, monkeypatch):
-    """LLM configured (OLLAMA_URL set) but transiently unreachable → retry
-    without consuming a retry attempt (the GPU node may simply be off)."""
-    import email_worker.processor as proc
-    from app.services import ollama as _ollama
-    from email_worker.parsers.base import LLMUnavailableError
-    from email_worker.worker import _process_row
-
-    def _llm_down(row, raw, db):
-        raise LLMUnavailableError("vLLM unreachable")
-
-    monkeypatch.setattr(proc, "process_email", _llm_down)
-    monkeypatch.setattr(_ollama, "is_enabled", lambda: True)
-    row = _make_email_log(db_session, "llm-down-msg", "pending", raw=_RAW_EMAIL)
-    _process_row(db_session, row, _RAW_EMAIL)
-
-    assert row.status == "pending"
-    assert row.retry_count == 0  # GPU node off ≠ a failed attempt
-    assert row.retry_after is not None
-    assert "LLM unavailable" in row.error_message
-
-
-def test_process_row_llm_disabled_fails_immediately(db_session, monkeypatch):
-    """LLM not configured at all (OLLAMA_URL unset) → fail immediately instead
-    of retrying forever, since there's no backend that will ever come back."""
-    import email_worker.processor as proc
-    from app.services import ollama as _ollama
-    from email_worker.parsers.base import LLMUnavailableError
-    from email_worker.worker import _process_row
-
-    def _llm_down(row, raw, db):
-        raise LLMUnavailableError("LLM fallback disabled (OLLAMA_URL not set)")
-
-    monkeypatch.setattr(proc, "process_email", _llm_down)
-    monkeypatch.setattr(_ollama, "is_enabled", lambda: False)
-    row = _make_email_log(db_session, "llm-disabled-msg", "pending", raw=_RAW_EMAIL)
-    _process_row(db_session, row, _RAW_EMAIL)
-
-    assert row.status == "failed"
-    assert "needs manual entry" in row.error_message
-    assert row.raw_size  # raw copy kept in case AI fallback is re-enabled later
-
-
 # ── email worker: _process_due_retries ────────────────────────────────────────
 
 
@@ -339,127 +294,6 @@ def test_touch_liveness(tmp_path, monkeypatch):
     monkeypatch.setattr(ew, "LIVENESS_FILE", liveness_path)
     ew._touch_liveness()
     assert (tmp_path / "liveness").exists()
-
-
-# ── learned patterns: DB-backed store ─────────────────────────────────────────
-
-
-@pytest.fixture()
-def patched_lp_session(db_session, monkeypatch):
-    """Point the learned_patterns store at the test database."""
-    import email_worker.learned_patterns as lp
-
-    class _Factory:
-        def __call__(self):
-            return self
-
-        def __enter__(self):
-            return db_session
-
-        def __exit__(self, *exc):
-            return False
-
-    monkeypatch.setattr(lp, "SessionLocal", _Factory())
-    return lp
-
-
-_PATTERNS = {"amount_patterns": [{"pattern": r"debited ([\d,]+) VND", "group": 1, "tx_type": "expense"}]}
-
-
-def test_learned_patterns_save_and_get(patched_lp_session):
-    lp = patched_lp_session
-    lp.save_patterns("noreply@newbank.vn", _PATTERNS)
-    got = lp.get_patterns("alerts@newbank.vn")  # same domain, different local part
-    assert got["amount_patterns"][0]["tx_type"] == "expense"
-    assert lp.get_patterns("other@unknown.com") is None
-
-
-def test_learned_patterns_success_resets_failure_streak(patched_lp_session, db_session):
-    from app.models.database import LearnedPattern
-
-    lp = patched_lp_session
-    lp.save_patterns("noreply@newbank.vn", _PATTERNS)
-    lp.record_failure("noreply@newbank.vn")
-    lp.record_success("noreply@newbank.vn")
-
-    row = db_session.query(LearnedPattern).filter_by(domain="newbank.vn").one()
-    assert row.success_count == 1
-    assert row.failure_count == 0
-
-
-def test_learned_patterns_dropped_after_consecutive_failures(patched_lp_session):
-    lp = patched_lp_session
-    lp.save_patterns("noreply@newbank.vn", _PATTERNS)
-    for _ in range(lp.MAX_CONSECUTIVE_FAILURES):
-        lp.record_failure("noreply@newbank.vn")
-    assert lp.get_patterns("noreply@newbank.vn") is None  # re-learn from scratch
-
-
-# ── OCR worker: _process_one and _drain_queue ─────────────────────────────────
-
-
-@pytest.fixture()
-def ocr_session_factory(db_session, tmp_path):
-    from app.models.database import ImportJob, ImportJobStatus
-
-    job = ImportJob(
-        filename="test.png",
-        file_path=str(tmp_path / "test.png"),
-        image_hash="testhash",
-        status=ImportJobStatus.PENDING,
-    )
-    db_session.add(job)
-    db_session.commit()
-
-    yield sessionmaker(bind=db_session.get_bind(), autocommit=False, autoflush=False)
-
-
-def test_process_one_claims_and_processes(ocr_session_factory, monkeypatch):
-    from ocr_worker.worker import _claim_next_pg, _process_one
-    from app.models.database import ImportJobStatus
-
-    def _fake_process(job, db):
-        job.status = ImportJobStatus.DONE
-        job.transaction_count = 0
-        db.commit()
-
-    monkeypatch.setattr("ocr_worker.processor.process_job", _fake_process)
-
-    result = _process_one(ocr_session_factory, _claim_next_pg)
-    assert result is True
-
-    # Queue is now empty
-    result2 = _process_one(ocr_session_factory, _claim_next_pg)
-    assert result2 is False
-
-
-def test_drain_queue_processes_all(ocr_session_factory, monkeypatch):
-    from ocr_worker.worker import _claim_next_pg, _drain_queue
-    from app.models.database import ImportJob, ImportJobStatus
-
-    # Add a second job
-    with ocr_session_factory() as db:
-        j2 = ImportJob(
-            filename="test2.png",
-            file_path="/tmp/test2.png",
-            image_hash="testhash2",
-            status=ImportJobStatus.PENDING,
-        )
-        db.add(j2)
-        db.commit()
-
-    processed = []
-
-    def _fake_process(job, db):
-        processed.append(job.id)
-        job.status = ImportJobStatus.DONE
-        job.transaction_count = 0
-        db.commit()
-
-    monkeypatch.setattr("ocr_worker.processor.process_job", _fake_process)
-
-    _drain_queue(ocr_session_factory, _claim_next_pg)
-    assert len(processed) == 2
 
 
 # ── Dashboard: MATVIEW aggregation path via monkeypatching ────────────────────

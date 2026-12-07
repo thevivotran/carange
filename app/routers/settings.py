@@ -133,14 +133,6 @@ def _get_all_settings(db: Session, user_id: int) -> dict:
         },
     )
 
-    ocr = get_settings_bulk(
-        db,
-        {
-            "ollama_url": os.getenv("OLLAMA_URL", ""),
-            "ollama_model": os.getenv("OLLAMA_MODEL", "Qwen3.6-35B-A3B"),
-        },
-    )
-
     thresholds = get_settings_bulk(
         db,
         {
@@ -166,7 +158,6 @@ def _get_all_settings(db: Session, user_id: int) -> dict:
         **general,
         **email,
         **telegram,
-        **ocr,
         **thresholds,
         "savings_bundles": [{"id": r.id, "name": r.name} for r in savings_bundles],
         "expense_categories": [{"id": r.id, "name": r.name} for r in expense_categories],
@@ -441,15 +432,6 @@ def test_email_connection(request: Request, db: Session = Depends(get_db)):
 
     ok, message = check_imap_login(db)
     return render_fragment(request, "settings/_saved.html", {}, toast=message, toast_type="success" if ok else "error")
-
-
-@router.post("/ocr")
-async def save_ocr(request: Request, db: Session = Depends(get_db)):
-    form = await request.form()
-    for key in ("ollama_url", "ollama_model"):
-        if key in form:
-            set_setting(db, key, str(form[key]).strip())
-    return render_fragment(request, "settings/_saved.html", {}, toast="OCR/AI settings saved")
 
 
 @router.post("/thresholds")

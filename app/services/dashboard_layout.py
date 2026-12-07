@@ -165,7 +165,7 @@ NAV_ITEM_LABELS = {
 }
 
 NAV_ITEM_DESCRIPTIONS = {
-    "import": "Upload bank screenshots for OCR import.",
+    "import": "Email receipt log and CSV import.",
     "pulse": "Single-screen daily check-in on monthly health.",
     "review": "Inbox of auto-imported transactions awaiting approval.",
     "projects": "Financial projects with payment schedules.",

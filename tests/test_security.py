@@ -96,22 +96,6 @@ def test_safe_next_path_keeps_local_paths():
 # ── Upload limits ────────────────────────────────────────────────────────────
 
 
-def test_upload_ignores_dangerous_extension(client, tmp_path, monkeypatch):
-    monkeypatch.setattr("app.routers.import_jobs.UPLOAD_DIR", str(tmp_path))
-    files = [("files", ("shot.html", io.BytesIO(b"\x89PNG fake"), "image/png"))]
-    r = client.post("/api/import/jobs", files=files)
-    assert r.status_code == 200
-    assert r.json()[0]["file_path"].endswith(".jpg")
-
-
-def test_upload_rejects_oversized_file(client, tmp_path, monkeypatch):
-    monkeypatch.setattr("app.routers.import_jobs.UPLOAD_DIR", str(tmp_path))
-    monkeypatch.setattr("app.routers.import_jobs.MAX_FILE_SIZE", 10)
-    files = [("files", ("big.png", io.BytesIO(b"x" * 11), "image/png"))]
-    r = client.post("/api/import/jobs", files=files)
-    assert r.status_code == 413
-
-
 def test_bulk_csv_rejects_oversized_file(client, monkeypatch):
     monkeypatch.setattr("app.routers.transactions.MAX_CSV_SIZE", 10)
     files = {"file": ("big.csv", io.BytesIO(b"a,b\n" * 10), "text/csv")}

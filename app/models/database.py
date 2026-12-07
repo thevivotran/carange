@@ -179,6 +179,9 @@ class ImportJob(Base):
 
 
 class LearnedParser(Base):
+    """OCR-era learned parsers. Unused since 2026-12 (OCR and AI removed); kept
+    until a migration drops the table."""
+
     __tablename__ = "learned_parsers"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -561,11 +564,8 @@ class ImapFolderState(Base):
 
 
 class LearnedPattern(Base):
-    """LLM-generated regex patterns for parsing a sender domain's emails.
-
-    failure_count tracks consecutive misses; the row is dropped once it crosses
-    the threshold so the LLM fallback re-learns the (changed) format.
-    """
+    """LLM-generated regex patterns for a sender domain's emails. Unused since
+    2026-12 (AI removed); kept until a migration drops the table."""
 
     __tablename__ = "learned_patterns"
 

@@ -18,8 +18,6 @@ from sqlalchemy.orm import Session
 
 from app.models.database import (
     EmailIngestLog,
-    ImportJob,
-    ImportJobStatus,
     NotificationEvent,
     NotificationEventStatus,
 )
@@ -96,12 +94,6 @@ def get_integration_health(db: Session, now: datetime | None = None) -> list[dic
         db.query(EmailIngestLog).filter(EmailIngestLog.status == "failed").order_by(EmailIngestLog.id.desc()).first()
     )
 
-    # Screenshot OCR: every upload becomes an import job the OCR worker processes.
-    ocr_ok = db.query(ImportJob).filter(ImportJob.status == ImportJobStatus.DONE).order_by(ImportJob.id.desc()).first()
-    ocr_fail = (
-        db.query(ImportJob).filter(ImportJob.status == ImportJobStatus.FAILED).order_by(ImportJob.id.desc()).first()
-    )
-
     # Telegram: the notify worker drains notification events.
     tg_configured = bool(
         _setting(db, "telegram_bot_token", "TELEGRAM_BOT_TOKEN")
@@ -134,13 +126,6 @@ def get_integration_health(db: Session, now: datetime | None = None) -> list[dic
     elif email_configured and worker_ok and now - worker_ok > STUCK_AFTER:
         email_failure, email_error = now, "The email worker hasn't checked the inbox for over an hour"
 
-    ocr_success = ocr_ok and (ocr_ok.processed_at or ocr_ok.created_at)
-    ocr_failure = ocr_fail and (ocr_fail.processed_at or ocr_fail.created_at)
-    ocr_error = ocr_fail and ocr_fail.error_message
-    stuck_at, stuck_msg = _stuck(db, ImportJob, ImportJobStatus.PENDING, now, "screenshot(s)")
-    if stuck_at:
-        ocr_failure, ocr_error = stuck_at, stuck_msg
-
     tg_success = tg_ok and (tg_ok.started_at or tg_ok.created_at)
     tg_failure = tg_fail and (tg_fail.started_at or tg_fail.created_at)
     tg_error = tg_fail and tg_fail.error_msg
@@ -150,15 +135,6 @@ def get_integration_health(db: Session, now: datetime | None = None) -> list[dic
 
     return [
         _entry("email", "Bank email import", email_configured, email_success, email_failure, email_error, now),
-        _entry(
-            "ocr",
-            "Screenshot reading (OCR)",
-            True,  # uploads always work; the worker either reads them or records why not
-            ocr_success,
-            ocr_failure,
-            ocr_error,
-            now,
-        ),
         _entry("telegram", "Telegram notifications", tg_configured, tg_success, tg_failure, tg_error, now),
     ]
 

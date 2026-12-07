@@ -209,14 +209,9 @@ def test_settings_telegram_test_success(client, db_session):
         assert "HX-Trigger" in r.headers
 
 
-def test_settings_ocr_post(client):
-    r = client.post(
-        "/settings/ocr",
-        data={"ollama_url": "", "ollama_model": "Qwen3.6-35B-A3B"},
-        headers={"HX-Request": "true"},
-    )
-    assert r.status_code == 200
-    assert "HX-Trigger" in r.headers
+def test_settings_ocr_endpoint_removed(client):
+    r = client.post("/settings/ocr", data={"ollama_url": ""}, headers={"HX-Request": "true"})
+    assert r.status_code in (404, 405)
 
 
 def test_settings_dashboard_preset_quick_apply(client, db_session, profile_row):
@@ -419,54 +414,6 @@ def test_fragment_categories_rows_empty_type(client):
 
 
 # ── Import fragment tests ─────────────────────────────────────────────────────
-
-
-def test_fragment_import_jobs_empty(client):
-    r = client.get("/fragments/import/jobs", headers={"HX-Request": "true"})
-    assert r.status_code == 200
-    assert "text/html" in r.headers["content-type"]
-
-
-def test_fragment_import_jobs_filter(client):
-    r = client.get("/fragments/import/jobs?status=done", headers={"HX-Request": "true"})
-    assert r.status_code == 200
-
-
-def test_fragment_import_job_transactions_nonexistent(client):
-    r = client.get("/fragments/import/99999/transactions", headers={"HX-Request": "true"})
-    assert r.status_code == 200
-
-
-def test_fragment_import_jobs_search(client):
-    r = client.get("/fragments/import/jobs?search=timo", headers={"HX-Request": "true"})
-    assert r.status_code == 200
-
-
-def test_fragment_import_jobs_search_with_data(client, db_session):
-    from app.models.database import ImportJob, ImportJobStatus
-
-    job = ImportJob(
-        filename="timo_june.jpg",
-        file_path="abc123.jpg",
-        image_hash="abc" * 21 + "a",
-        status=ImportJobStatus.DONE,
-        transaction_count=1,
-    )
-    db_session.add(job)
-    db_session.commit()
-
-    r = client.get("/fragments/import/jobs?search=timo", headers={"HX-Request": "true"})
-    assert r.status_code == 200
-    assert "timo_june.jpg" in r.text
-
-    r2 = client.get("/fragments/import/jobs?search=uob", headers={"HX-Request": "true"})
-    assert r2.status_code == 200
-    assert "timo_june.jpg" not in r2.text
-
-
-def test_fragment_import_jobs_invalid_status(client):
-    r = client.get("/fragments/import/jobs?status=bogus", headers={"HX-Request": "true"})
-    assert r.status_code == 200
 
 
 def test_group_by_date_helper():

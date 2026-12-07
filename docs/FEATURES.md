@@ -77,7 +77,7 @@ instructions, see the [main README](../README.md).
 ## Transactions
 
 - Log income and expense with date, category, description, and payment method
-- Advanced filters: date range, type, category, keyword, project, source (OCR/Email/Manual),
+- Advanced filters: date range, type, category, keyword, project, source (Email/Manual, plus historic OCR imports),
   advance status; URL-driven deep links from Dashboard, Budget, and Forecast pages
 - **?focus=<tx_id> deep-link** — visiting `/transactions?focus=123` fetches the transaction
   and opens the detail drawer immediately
@@ -91,48 +91,26 @@ instructions, see the [main README](../README.md).
 
 ## Review Inbox
 
-- Holding area for all auto-imported (OCR/Email) transactions pending confirmation
+- Holding area for all auto-imported (email) transactions pending confirmation
 - Edit description, category, **amount, date and type** before approving; reject to discard
-- **Source screenshot** — open the image an OCR item was read from to check it
+- **Source screenshot** — for transactions imported from screenshots before OCR was retired, open the original image
 - **Confirm high-confidence** — approve every item read with ≥80% confidence in one step
 - **Keyboard** — `j`/`k` move between items, `c` confirm, `s` skip, `r` make a rule
-- **Paste to import** — paste a screenshot (Ctrl/⌘+V) here or on Import
 - **Remember as Rule** — one click to turn the approval into a permanent auto-rule
 - Approve All bulk action with partial-failure feedback
 - Live badge count in every nav viewport syncs after every action
-
-## OCR Import
-
-- Upload screenshots (JPEG/PNG/WebP/HEIC, up to 20 MB) from any payment app
-- **Triple extraction path:**
-  1. **Ollama vision** (Qwen3.5-9B, self-hosted) — handles any screenshot layout with
-     a single vision LLM call
-  2. **PaddleOCR 3.x + source-specific parsers** — fallback when Ollama is offline.
-  3. **AI fallback loop** — generates custom regex parsers for unfamiliar screenshot
-     formats via vLLM. **Generated parsers require human approval** before activation.
-- Parsers: Timo, UOB, LioBank, Shopee Food, Grab, Generic
-- AI-generated parsers are reviewed via **Import → OCR Screenshots → Pending Parsers**
-- Deduplication by image SHA-256 (re-upload returns the existing job)
-- Transactions land in the Review Inbox; auto-approved only if confidence ≥ 0.95
-
-See [`ocr_worker/README.md`](../ocr_worker/README.md) for the worker's internals.
 
 ## Email Ingestion
 
 - IMAP polling worker processes forwarded bank notification emails
 - Parsers: **VCB** (Vietcombank), **UOB** card alerts, **Payoo**, **VNPay**, **Shopee**,
   **Grab** (Bike/Car with pickup→dropoff route in the description, Food, Express),
-  **Timo** (debit/credit), **LearnedRegex**, **GenericOllama** LLM fallback
-- **Learned patterns** — when the LLM successfully parses an email from an unknown sender,
-  it derives regex patterns stored in the database; subsequent emails skip the LLM call.
-  Patterns are auto-dropped after 5 consecutive misses (sender changed their template).
-- **AI parser human approval gate** — LLM-generated regex parsers require manual approval
-  before activation, preventing AI-generated code from running without review.
-  Approvals managed via **Import → Email Receipts → Approved Parsers**.
-- Same dedup → rules → review pipeline as OCR
-- **LLM-unavailable retry** — when the GPU node is offline, emails stay `pending` and
-  retry every 30 minutes without consuming retry attempts, so they're processed
-  automatically once the model is back
+  **Timo** (debit/credit)
+- **Unreadable receipts** — an email a parser recognises but can't extract a transaction
+  from is marked failed and shown on **Import → Email Receipts** for manual entry (raw copy
+  kept for reprocessing); emails no parser recognises are ignored (done, 0 transactions)
+- Dedup → rules → review pipeline (`app/services/ingest_service.py`)
+- **CSV import** — on the same Import page, for bulk history
 
 See [`email_worker/README.md`](../email_worker/README.md) for the worker's internals.
 
@@ -183,7 +161,7 @@ is unavailable, the worker retries with exponential backoff.
 
 | Type | Trigger | Content |
 |------|---------|---------|
-| **New transaction (ingested)** | OCR / Email import | Amount, category, description, budget bar, inline View/Budget buttons |
+| **New transaction (ingested)** | Email import | Amount, category, description, budget bar, inline View/Budget buttons |
 | **Advance ping** | Personal advance created/updated | Amount, category, description, link to unsettled advances |
 | **Review reminder** | Periodic (stale Review Inbox) | Count of pending items, link to Review Inbox |
 | **Budget alert** | Category nearing/over budget | Budget bar, percentage spent, limit, status line, link to Budget |
@@ -257,8 +235,8 @@ See [`notify_worker/README.md`](../notify_worker/README.md) for the worker's int
   and `prefers-reduced-motion` respected
 - **Keyboard shortcuts** — `n` new transaction, `/` search, ←/→ month, `g` then d/t/r/b to
   jump between pages, `?` for the list
-- **Integration health** — Settings → Integrations shows whether email import, screenshot
-  OCR and Telegram are working, with an email connection test
+- **Integration health** — Settings → Integrations shows whether email import and
+  Telegram are working, with an email connection test
 - **Phone-first dashboard** — Net Worth and the safety checks fit on the first screen;
   Review has its own bottom-nav tab
 

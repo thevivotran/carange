@@ -13,7 +13,7 @@
 <!-- ── Banner ─────────────────────────────────────────────────────────── -->
 <div class="rounded-xl p-4 mb-5 flex items-start gap-3" style="background: var(--accent-subtle); border: 1px solid var(--accent)">
   <i class="fas fa-wand-magic-sparkles text-accent mt-0.5"></i>
-  <p class="text-sm" style="color: var(--accent-text)">We parsed these from your screenshots and bank emails. Confirm the ones that look right — low-confidence reads are flagged.</p>
+  <p class="text-sm" style="color: var(--accent-text)">We parsed these from your bank emails. Confirm the ones that look right — low-confidence reads are flagged.</p>
 </div>
 
 <!-- ── Toolbar: count pill + approve-all button ──────────────────────── -->
@@ -88,7 +88,7 @@
                placeholder="Add description…">
       </div>
 
-      <!-- Amount — editable: OCR most often misreads the amount -->
+      <!-- Amount — editable: the most likely field to be misread -->
       <div class="flex-shrink-0 w-36">
         <label for="review-amount-{{ tx.id }}" class="sr-only">Amount ({{ display_currency | default('VND') }})</label>
         <input type="number" id="review-amount-{{ tx.id }}" data-money

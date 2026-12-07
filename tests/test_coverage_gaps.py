@@ -161,15 +161,6 @@ def test_create_template_negative_amount_rejected(client, expense_cat):
 # ── Import jobs: file size limit ──────────────────────────────────────────────
 
 
-def test_upload_oversized_file_returns_413(client):
-    big = b"\x00" * (20 * 1024 * 1024 + 1)  # 20 MB + 1 byte
-    r = client.post(
-        "/api/import/jobs",
-        files=[("files", ("big.png", io.BytesIO(big), "image/png"))],
-    )
-    assert r.status_code == 413
-
-
 # ── Budget: no-allocation branch (cumulative_alloc_map = {}) ─────────────────
 
 
