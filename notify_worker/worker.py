@@ -23,6 +23,7 @@ LIVENESS_FILE = pathlib.Path("/tmp/worker_alive")
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker, Session
 
+from app.log_safety import mask_db_url
 from app.models.database import NotificationEvent, NotificationEventStatus
 
 logging.basicConfig(
@@ -350,7 +351,7 @@ def _run_postgres(SessionFactory) -> None:
 
 
 def run() -> None:
-    log.info("Notify worker starting (DATABASE_URL=%s)", DATABASE_URL)
+    log.info("Notify worker starting (DATABASE_URL=%s)", mask_db_url(DATABASE_URL))
     _start_heartbeat()
     LIVENESS_FILE.touch()
     SessionFactory = _make_session_factory()

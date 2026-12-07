@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 # so DNS responses that include AAAA records don't cause ENETUNREACH failures.
 _urllib3_conn.HAS_IPV6 = False
 
+from app.log_safety import redact
 from app.services.settings_service import get_telegram_config
 
 log = logging.getLogger("app.notify.telegram")
@@ -61,7 +62,9 @@ def _send(text: str, bot_token: str, chat_id: str, parse_mode: str = "HTML", rep
             log.warning("Telegram API error %d: %s", resp.status_code, resp.text[:200])
         return resp.ok
     except requests.RequestException as exc:
-        log.warning("Telegram send failed: %s", exc)
+        # requests embeds the request URL (which contains the bot token) in
+        # connection errors, so scrub the token before logging.
+        log.warning("Telegram send failed: %s", redact(exc, bot_token))
         return False
 
 
