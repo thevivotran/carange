@@ -8,18 +8,12 @@ router = APIRouter()
 
 
 @router.get("/data")
-def forecast_data(horizon: int = 90, db: Session = Depends(get_db)):
+def forecast_data(
+    horizon: int = 90,
+    start_balance: float | None = None,
+    estimates: bool = True,
+    db: Session = Depends(get_db),
+):
     horizon = max(7, min(365, horizon))  # clamp
-    f = build_forecast(db, horizon_days=horizon)
-    return {
-        **f,
-        "start_date": f["start_date"].isoformat(),
-        "end_date": f["end_date"].isoformat(),
-        "events": [{**e, "date": e["date"].isoformat()} for e in f["events"]],
-        "series": [{"date": p["date"].isoformat(), "balance": p["balance"]} for p in f["series"]],
-        "low_point": {**f["low_point"], "date": f["low_point"]["date"].isoformat()} if f["low_point"] else None,
-        "shortfall": {
-            **f["shortfall"],
-            "date": f["shortfall"]["date"].isoformat() if f["shortfall"]["date"] else None,
-        },
-    }
+    # FastAPI's encoder serialises the date fields as ISO strings.
+    return build_forecast(db, horizon_days=horizon, include_estimates=estimates, starting_balance=start_balance)

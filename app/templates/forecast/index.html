@@ -8,37 +8,78 @@
   <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-3">
     <div class="hidden md:block">
       <h1 class="text-2xl font-bold">Forecast</h1>
-      <p class="text-sm text-muted">Projected running balance</p>
+      <p class="text-sm text-muted">Where your cash is heading: scheduled bills plus your usual spending</p>
     </div>
-    <div class="flex items-center gap-1 cg-card px-2 py-1">
-      <button data-horizon="30" class="forecast-horizon-btn px-3 py-1.5 rounded-lg text-sm font-medium transition">30d</button>
-      <button data-horizon="60" class="forecast-horizon-btn px-3 py-1.5 rounded-lg text-sm font-medium transition">60d</button>
-      <button data-horizon="90" class="forecast-horizon-btn px-3 py-1.5 rounded-lg text-sm font-medium transition">90d</button>
+    <div class="flex flex-wrap items-center gap-2">
+      <label class="flex items-center gap-2 text-sm cg-card px-3 py-2 cursor-pointer">
+        <input type="checkbox" id="forecast-include-estimates" checked>
+        <span>Include usual spending</span>
+      </label>
+      <div class="flex items-center gap-1 cg-card px-2 py-1" role="group" aria-label="Forecast horizon">
+        <button data-horizon="30" class="forecast-horizon-btn px-3 py-1.5 rounded-lg text-sm font-medium transition">30d</button>
+        <button data-horizon="60" class="forecast-horizon-btn px-3 py-1.5 rounded-lg text-sm font-medium transition">60d</button>
+        <button data-horizon="90" class="forecast-horizon-btn px-3 py-1.5 rounded-lg text-sm font-medium transition">90d</button>
+        <button data-horizon="180" class="forecast-horizon-btn px-3 py-1.5 rounded-lg text-sm font-medium transition">6m</button>
+      </div>
     </div>
   </div>
 
   <!-- Shortfall warning banner -->
-  <div id="shortfall-banner" class="hidden mb-6 rounded-2xl p-4 border cg-card" style="background: var(--danger-subtle); border-color: var(--danger)">
-    <div class="flex items-center gap-2">
-      <i class="fas fa-triangle-exclamation" style="color: var(--danger)"></i>
+  <div id="shortfall-banner" class="hidden mb-4 rounded-2xl p-4 border cg-card" role="alert" style="background: var(--danger-subtle); border-color: var(--danger)">
+    <div class="flex items-start gap-2">
+      <i class="fas fa-triangle-exclamation mt-0.5" style="color: var(--danger)" aria-hidden="true"></i>
       <span id="shortfall-text" class="text-sm font-semibold" style="color: var(--danger-text)"></span>
     </div>
   </div>
 
+  <!-- Heavier-month risk banner (only when the main line stays above the buffer) -->
+  <div id="risk-banner" class="hidden mb-4 rounded-2xl p-4 border cg-card" style="background: var(--warning-subtle); border-color: var(--warning)">
+    <div class="flex items-start gap-2">
+      <i class="fas fa-circle-exclamation mt-0.5" style="color: var(--warning)" aria-hidden="true"></i>
+      <span id="risk-text" class="text-sm font-medium" style="color: var(--warning-text)"></span>
+    </div>
+  </div>
+
+  <!-- Starting balance: the ledger figure, or the family's real bank total -->
+  <div id="balance-panel" class="cg-card p-4 mb-6">
+    <div class="flex flex-col md:flex-row md:items-end gap-3 justify-between">
+      <div class="min-w-0">
+        <p class="text-sm font-medium">Starting from <span id="balance-source-label">recorded cash</span></p>
+        <p id="balance-hint" class="text-xs text-muted mt-0.5"></p>
+      </div>
+      <form id="balance-form" class="flex flex-wrap items-end gap-2">
+        <div>
+          <label for="forecast-actual-balance" class="block text-xs text-muted mb-1">Actual balance today (all accounts)</label>
+          <input id="forecast-actual-balance" data-money type="number" min="0" step="1" placeholder="e.g. 120,000,000"
+                 class="w-48 px-3 py-2 border rounded-lg text-sm">
+        </div>
+        <button type="submit" class="px-3 py-2 rounded-lg bg-brand-solid hover:bg-brand-solid-hover text-white text-sm font-medium transition">Use</button>
+        <button type="button" id="balance-reset" class="hidden px-3 py-2 rounded-lg border text-sm font-medium transition">Use recorded cash</button>
+      </form>
+    </div>
+  </div>
+
   <!-- Summary cards -->
-  <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
     <div class="cg-card p-4">
       <p class="eyebrow">Starting Balance</p>
       <p id="forecast-starting-balance" class="text-xl font-bold mt-1">—</p>
+      <p id="forecast-starting-note" class="text-xs text-muted mt-0.5"></p>
     </div>
     <div class="cg-card p-4">
-      <p class="eyebrow">Horizon Net</p>
-      <p id="forecast-horizon-net" class="text-xl font-bold mt-1">—</p>
+      <p class="eyebrow">Projected End</p>
+      <p id="forecast-ending-balance" class="text-xl font-bold mt-1">—</p>
+      <p class="text-xs text-muted mt-0.5">Net <span id="forecast-horizon-net">—</span></p>
     </div>
     <div class="cg-card p-4">
       <p class="eyebrow">Projected Low Point</p>
       <p id="forecast-low-point" class="text-xl font-bold mt-1">—</p>
       <p id="forecast-low-point-date" class="text-xs text-muted mt-0.5"></p>
+    </div>
+    <div class="cg-card p-4">
+      <p class="eyebrow">Likely Range at End</p>
+      <p id="forecast-range" class="text-base font-bold mt-1 tabular-nums">—</p>
+      <p id="forecast-range-note" class="text-xs text-muted mt-0.5"></p>
     </div>
   </div>
 
@@ -48,7 +89,7 @@
       <i class="fas fa-chart-area text-gray-500" aria-hidden="true"></i>
     </div>
     <p class="font-semibold text-gray-800">Nothing scheduled to forecast yet</p>
-    <p class="text-sm text-muted mt-1 max-w-md mx-auto">The forecast projects your balance from recurring templates, project payments, savings maturities and budgets. Add one to see where your cash is heading.</p>
+    <p class="text-sm text-muted mt-1 max-w-md mx-auto">The forecast projects your balance from recurring templates, project payments, savings maturities, budgets and a couple of months of spending history. Add one to see where your cash is heading.</p>
     <div class="mt-4 flex flex-wrap justify-center gap-2">
       <a href="/templates" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-brand-solid hover:bg-brand-solid-hover text-white text-sm font-medium transition">
         <i class="fas fa-repeat" aria-hidden="true"></i> Set up a recurring bill
@@ -61,25 +102,69 @@
 
   <!-- Chart -->
   <div id="forecast-chart-card" class="cg-card p-6 mb-6">
-    <div class="flex justify-between items-center mb-4">
+    <div class="flex justify-between items-center mb-2">
       <h3 class="font-semibold">Running Balance</h3>
-      <span class="text-xs text-muted">― Buffer line</span>
     </div>
-    <p id="forecast-estimate-note" class="hidden text-xs text-muted -mt-2 mb-3">Nothing is scheduled, so this is estimated from your average income and spending over the last <span id="forecast-estimate-days"></span> days.</p>
-    <div class="hidden">
-    </div>
-    <div style="height: 280px; position: relative;">
+    <p id="forecast-estimate-note" class="hidden text-xs text-muted mb-3"></p>
+    <div style="height: 300px; position: relative;">
       <canvas id="forecastChart" role="img" aria-label="Projected running balance chart (loading)"></canvas>
     </div>
   </div>
 
-  <!-- Event list -->
-  <div class="cg-card p-6">
-    <div class="flex justify-between items-center mb-4">
-      <h3 class="font-semibold">Upcoming Events</h3>
+  <!-- Month by month -->
+  <div id="forecast-periods-card" class="cg-card p-6 mb-6">
+    <div class="flex justify-between items-center mb-1">
+      <h3 class="font-semibold">Month by Month</h3>
     </div>
-    <div id="forecast-events"></div>
-    <p id="forecast-events-empty" class="hidden text-sm text-muted text-center py-8">No upcoming events</p>
+    <p class="text-xs text-muted mb-4">Each budget month: money in, money out (scheduled + estimated), and where the balance lands.</p>
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm min-w-[560px]">
+        <thead class="border-b">
+          <tr>
+            <th scope="col" class="text-left py-2 pr-3 text-xs font-semibold text-muted uppercase tracking-wide">Month</th>
+            <th scope="col" class="text-right py-2 px-3 text-xs font-semibold text-muted uppercase tracking-wide">In</th>
+            <th scope="col" class="text-right py-2 px-3 text-xs font-semibold text-muted uppercase tracking-wide">Bills &amp; payments</th>
+            <th scope="col" class="text-right py-2 px-3 text-xs font-semibold text-muted uppercase tracking-wide">Usual spending</th>
+            <th scope="col" class="text-right py-2 px-3 text-xs font-semibold text-muted uppercase tracking-wide">Net</th>
+            <th scope="col" class="text-right py-2 px-3 text-xs font-semibold text-muted uppercase tracking-wide">Lowest</th>
+            <th scope="col" class="text-right py-2 pl-3 text-xs font-semibold text-muted uppercase tracking-wide">Ends at</th>
+          </tr>
+        </thead>
+        <tbody id="forecast-periods"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <!-- Scheduled events -->
+    <div class="cg-card p-6">
+      <div class="flex justify-between items-center mb-4">
+        <h3 class="font-semibold">Upcoming Bills &amp; Income</h3>
+        <span id="forecast-events-count" class="text-xs text-muted"></span>
+      </div>
+      <div id="forecast-events"></div>
+      <p id="forecast-events-empty" class="hidden text-sm text-muted text-center py-8">No upcoming events</p>
+      <div id="forecast-later" class="hidden mt-4 pt-4 border-t border-subtle">
+        <p class="eyebrow mb-2">Coming later</p>
+        <div id="forecast-later-list"></div>
+      </div>
+      <div id="forecast-undated" class="hidden mt-4 rounded-xl p-3 text-xs" style="background: var(--warning-subtle); color: var(--warning-text)">
+        <p class="font-semibold mb-1">Owed, but no due date yet (not in the forecast)</p>
+        <div id="forecast-undated-list"></div>
+        <a href="/projects" class="inline-block mt-1 underline">Add due dates in Projects →</a>
+      </div>
+    </div>
+
+    <!-- Estimated spending breakdown -->
+    <div id="forecast-estimates-card" class="cg-card p-6">
+      <div class="flex justify-between items-center mb-1">
+        <h3 class="font-semibold">Usual Spending (estimated)</h3>
+        <a href="/budget" class="text-xs text-accent hover:underline">Budgets →</a>
+      </div>
+      <p class="text-xs text-muted mb-4">Money that moves every month but isn't on a template. Uses your budget where you set one, otherwise your typical month, with scheduled bills taken out.</p>
+      <div id="forecast-estimates"></div>
+      <p id="forecast-estimates-empty" class="hidden text-sm text-muted text-center py-8">No estimated spending in this forecast</p>
+    </div>
   </div>
 
 </div>
@@ -92,15 +177,19 @@ const _tickColor = () => _isDark() ? '#94A3B8' : '#6B7280';
 const _legendColor = () => _isDark() ? '#CBD5E1' : '#374151';
 const _balanceLineColor = () => _isDark() ? '#60A5FA' : '#2563EB';
 const _balanceAreaColor = () => _isDark() ? 'rgba(37,99,235,0.15)' : 'rgba(37,99,235,0.08)';
+const _rangeColor = () => _isDark() ? 'rgba(148,163,184,0.16)' : 'rgba(100,116,139,0.12)';
 const _bufferLineColor = () => '#F59E0B';
 const _lowPointColor = () => '#EF4444';
 
 const SOURCE_LABELS = {
+    template: 'Recurring',
+    project_payment: 'Project payment',
+    savings_maturity: 'Savings maturity',
+    category_estimate: 'Usual',
+    everyday_estimate: 'Usual',
     spending_estimate: 'Estimate',
-    template: 'Template',
-    project_payment: 'Project Payment',
-    savings_maturity: 'Savings Maturity',
 };
+const BALANCE_KEY = 'carange-forecast-actual-balance';
 
 let _forecastChart = null;
 let _currentHorizon = 90;
@@ -120,6 +209,36 @@ function _fmtDate(isoDate) {
     return d.toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
+function _fmtShortDate(isoDate) {
+    const d = new Date(isoDate + 'T00:00:00');
+    return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+}
+
+function _el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = text;
+    return node;
+}
+
+function _signClass(amount) {
+    return amount > 0 ? 'text-success' : (amount < 0 ? 'text-danger' : 'text-muted');
+}
+
+function _storedBalance() {
+    try {
+        const v = localStorage.getItem(BALANCE_KEY);
+        return v ? Number(v) : null;
+    } catch (e) { return null; }
+}
+
+function _storeBalance(value) {
+    try {
+        if (value === null) localStorage.removeItem(BALANCE_KEY);
+        else localStorage.setItem(BALANCE_KEY, String(value));
+    } catch (e) {}
+}
+
 function _applyChartTheme(chart) {
     if (!chart) return;
     chart.options.scales && Object.values(chart.options.scales).forEach(function(scale) {
@@ -134,8 +253,10 @@ function _applyChartTheme(chart) {
 
 function _refreshChartColors() {
     if (_forecastChart) {
-        _forecastChart.data.datasets[0].borderColor = _balanceLineColor();
-        _forecastChart.data.datasets[0].backgroundColor = _balanceAreaColor();
+        _forecastChart.data.datasets.forEach(function(ds) {
+            if (ds._role === 'balance') { ds.borderColor = _balanceLineColor(); ds.backgroundColor = _balanceAreaColor(); }
+            if (ds._role === 'range') { ds.backgroundColor = _rangeColor(); }
+        });
         _applyChartTheme(_forecastChart);
     }
 }
@@ -144,16 +265,40 @@ new MutationObserver(_refreshChartColors).observe(
     document.documentElement, { attributeFilter: ['class'] }
 );
 
+function _renderBalancePanel(data) {
+    const label = document.getElementById('balance-source-label');
+    const hint = document.getElementById('balance-hint');
+    const reset = document.getElementById('balance-reset');
+    if (data.balance_overridden) {
+        label.textContent = 'your actual balance';
+        hint.textContent = 'Recorded cash in Carange is ' + _fmtCurrency(data.ledger_balance)
+            + '. The forecast uses the balance you entered (saved on this device only).';
+    } else {
+        label.textContent = 'recorded cash';
+        hint.textContent = data.ledger_balance < 0
+            ? 'Recorded cash is below zero, which usually means no opening balance was entered. Enter your real bank total to forecast from it.'
+            : 'All income minus all spending recorded in Carange. Enter your real bank total if they differ.';
+    }
+    reset.classList.toggle('hidden', !data.balance_overridden);
+}
+
 function _renderSummary(data) {
     document.getElementById('forecast-starting-balance').textContent = _fmtCurrency(data.starting_balance);
+    document.getElementById('forecast-starting-note').textContent = data.balance_overridden ? 'Entered by you' : 'Recorded cash';
+
+    const endEl = document.getElementById('forecast-ending-balance');
+    endEl.textContent = _fmtCurrency(data.ending_balance);
+    endEl.className = 'text-xl font-bold mt-1 ' + (data.ending_balance < data.buffer ? 'text-danger' : '');
+
     const netEl = document.getElementById('forecast-horizon-net');
     netEl.textContent = _fmtSigned(data.horizon_net);
-    netEl.className = 'text-xl font-bold mt-1 ' + (data.horizon_net > 0 ? 'text-success' : (data.horizon_net < 0 ? 'text-danger' : 'text-muted'));
+    netEl.className = 'font-semibold ' + _signClass(data.horizon_net);
 
     const lowEl = document.getElementById('forecast-low-point');
     const lowDateEl = document.getElementById('forecast-low-point-date');
     if (data.low_point) {
         lowEl.textContent = _fmtCurrency(data.low_point.balance);
+        lowEl.className = 'text-xl font-bold mt-1 ' + (data.low_point.balance < data.buffer ? 'text-danger' : '');
         const isToday = data.low_point.date === new Date().toLocaleDateString('en-CA');
         lowDateEl.textContent = isToday ? 'Today' : _fmtDate(data.low_point.date);
     } else {
@@ -161,16 +306,54 @@ function _renderSummary(data) {
         lowDateEl.textContent = '';
     }
 
+    const rangeEl = document.getElementById('forecast-range');
+    const rangeNote = document.getElementById('forecast-range-note');
+    const last = data.series[data.series.length - 1];
+    if (data.has_range && last && last.low !== undefined) {
+        rangeEl.textContent = window.formatAmountAbbrev(last.low) + ' … ' + window.formatAmountAbbrev(last.high);
+        rangeNote.textContent = 'Heavier to lighter months, from the last ' + data.history_periods + ' months';
+    } else {
+        rangeEl.textContent = '—';
+        rangeNote.textContent = 'Needs 3+ months of history';
+    }
+
+    const belowWhat = data.buffer > 0 ? 'below your safety buffer of ' + _fmtCurrency(data.buffer) : 'below zero';
     const banner = document.getElementById('shortfall-banner');
-    const bannerText = document.getElementById('shortfall-text');
     if (data.shortfall && data.shortfall.breached) {
         banner.classList.remove('hidden');
-        bannerText.textContent = 'Balance is projected to go negative on '
-            + _fmtDate(data.shortfall.date)
-            + ' (' + _fmtCurrency(data.shortfall.balance) + ')';
+        const isToday = data.shortfall.date === data.start_date;
+        document.getElementById('shortfall-text').textContent = (isToday
+            ? 'Balance is already ' + belowWhat + ' today'
+            : 'Balance is projected to drop ' + belowWhat + ' on ' + _fmtDate(data.shortfall.date))
+            + ' (' + _fmtCurrency(data.shortfall.balance) + ').';
     } else {
         banner.classList.add('hidden');
     }
+
+    const risk = document.getElementById('risk-banner');
+    if (data.shortfall_risk && data.shortfall_risk.breached) {
+        risk.classList.remove('hidden');
+        document.getElementById('risk-text').textContent = 'In a heavier-than-usual month, the balance could dip '
+            + belowWhat + ' around ' + _fmtDate(data.shortfall_risk.date)
+            + ' (' + _fmtCurrency(data.shortfall_risk.balance) + '). Worth keeping big one-off purchases until after then.';
+    } else {
+        risk.classList.add('hidden');
+    }
+}
+
+function _estimateNote(data) {
+    if (data.estimate_source === 'spending_average') {
+        return 'Nothing is scheduled, so this is estimated from your average income and spending over the last '
+            + data.estimate_days + ' days.';
+    }
+    if (data.estimate_source === 'history') {
+        return 'Solid line: scheduled bills plus your usual spending (from the last ' + data.history_periods
+            + ' months and your budgets). Shaded band: how much lighter or heavier months have been.';
+    }
+    if (data.estimate_source === 'budget') {
+        return 'Scheduled bills plus your remaining budgets. Once there are 2+ months of history, usual spending is added too.';
+    }
+    return 'Scheduled bills and income only.';
 }
 
 function _renderChart(data) {
@@ -183,89 +366,97 @@ function _renderChart(data) {
         return d.toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' });
     };
 
-    const balances = data.series.map(p => ({ x: toDay(p.date), y: p.balance }));
-    const bufferLine = data.series.map(p => ({ x: toDay(p.date), y: data.buffer }));
-    const maxDay = toDay(data.series[data.series.length - 1].date);
-
-    let lowPointIndex = -1;
-    if (data.low_point) {
-        lowPointIndex = data.series.findIndex(p => p.date === data.low_point.date);
+    const maxDay = toDay(data.end_date);
+    // One end-of-day point per day: the series can hold several events on one date,
+    // which makes a filled band render as stripes.
+    const daily = [];
+    let j = 0;
+    for (let d = 0; d <= maxDay; d++) {
+        while (j + 1 < data.series.length && toDay(data.series[j + 1].date) <= d) j++;
+        daily.push({ x: d, point: data.series[j] });
     }
+    const balances = daily.map(p => ({ x: p.x, y: p.point.balance }));
+    const bufferLine = [{ x: 0, y: data.buffer }, { x: maxDay, y: data.buffer }];
 
-    const pointRadii = data.series.map((_, i) => i === lowPointIndex ? 6 : 0);
-    const pointColors = data.series.map((_, i) => i === lowPointIndex ? _lowPointColor() : _balanceLineColor());
+    // Mark the low point on its day (it can sit mid-day, below that day's closing balance).
+    const lowDay = data.low_point ? toDay(data.low_point.date) : -1;
+    const lowMarker = data.low_point ? [{ x: lowDay, y: data.low_point.balance }] : [];
 
     const last = data.series[data.series.length - 1];
     window.describeChart('forecastChart',
-        'Projected balance over ' + data.series.length + ' days: from ' + window.formatAmountAbbrev(data.series[0].balance) +
+        'Projected balance over ' + data.horizon_days + ' days: from ' + window.formatAmountAbbrev(data.series[0].balance) +
         ' to ' + window.formatAmountAbbrev(last.balance) +
         (data.low_point ? ', lowest ' + window.formatAmountAbbrev(data.low_point.balance) + ' on ' + data.low_point.date : '') + '.',
-        ['Date', 'Balance'],
-        data.series.filter((_, i) => i % 7 === 0 || i === data.series.length - 1).map(p => [p.date, window.formatAmount(p.balance)]));
+        ['Month', 'Ends at', 'Lowest'],
+        (data.periods || []).map(p => [p.start + ' – ' + p.end, window.formatAmount(p.closing_balance), window.formatAmount(p.low_balance)]));
+
+    const datasets = [];
+    if (data.has_range) {
+        datasets.push({
+            _role: 'range-top', label: 'Lighter months', data: daily.map(p => ({ x: p.x, y: p.point.high })),
+            borderWidth: 0, pointRadius: 0, fill: false,
+        });
+        datasets.push({
+            _role: 'range', label: 'Likely range', data: daily.map(p => ({ x: p.x, y: p.point.low })),
+            borderWidth: 0, pointRadius: 0, fill: '-1', backgroundColor: _rangeColor(),
+        });
+    }
+    datasets.push({
+        _role: 'balance', label: 'Balance', data: balances,
+        borderColor: _balanceLineColor(), backgroundColor: _balanceAreaColor(),
+        borderWidth: 2, pointRadius: 0, pointHoverRadius: 3,
+        fill: data.has_range ? false : true,
+    });
+    datasets.push({
+        _role: 'low', label: 'Lowest point', data: lowMarker, showLine: false,
+        pointRadius: 6, pointBackgroundColor: _lowPointColor(), pointBorderColor: _lowPointColor(),
+        backgroundColor: _lowPointColor(), borderColor: _lowPointColor(),
+    });
+    datasets.push({
+        _role: 'buffer', label: data.buffer > 0 ? 'Safety buffer' : 'Zero',
+        data: bufferLine, borderColor: _bufferLineColor(), borderDash: [6, 4], borderWidth: 1.5, pointRadius: 0, fill: false,
+    });
+
     const ctx = document.getElementById('forecastChart').getContext('2d');
     if (_forecastChart) { _forecastChart.destroy(); }
     _forecastChart = new Chart(ctx, {
         type: 'line',
-        data: {
-            datasets: [
-                {
-                    label: 'Balance',
-                    data: balances,
-                    borderColor: _balanceLineColor(),
-                    backgroundColor: _balanceAreaColor(),
-                    borderWidth: 2,
-                    tension: 0.25,
-                    pointRadius: pointRadii,
-                    pointBackgroundColor: pointColors,
-                    fill: true,
-                },
-                {
-                    label: 'Buffer',
-                    data: bufferLine,
-                    borderColor: _bufferLineColor(),
-                    borderDash: [6, 4],
-                    borderWidth: 1.5,
-                    pointRadius: 0,
-                    fill: false,
-                },
-            ],
-        },
+        data: { datasets: datasets },
         options: {
             responsive: true,
             animation: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? false : undefined,
             maintainAspectRatio: false,
-            interaction: { mode: 'index', intersect: false },
+            interaction: { mode: 'nearest', axis: 'x', intersect: false },
             scales: {
                 y: {
                     grid: { color: _gridColor() },
-                    ticks: {
-                        callback: v => window.formatAmountAbbrev(v),
-                        font: { size: 11 },
-                        color: _tickColor(),
-                    },
+                    ticks: { callback: v => window.formatAmountAbbrev(v), font: { size: 11 }, color: _tickColor() },
                 },
                 x: {
-                    type: 'linear',
-                    min: 0,
-                    max: maxDay,
+                    type: 'linear', min: 0, max: maxDay,
                     grid: { display: false },
-                    ticks: {
-                        font: { size: 11 },
-                        color: _tickColor(),
-                        maxTicksLimit: 12,
-                        callback: v => fromDay(v),
-                    },
+                    ticks: { font: { size: 11 }, color: _tickColor(), maxTicksLimit: 10, callback: v => fromDay(v) },
                 },
             },
             plugins: {
                 legend: {
                     position: 'bottom',
-                    labels: { boxWidth: 12, font: { size: 11 }, padding: 16, color: _legendColor() },
+                    labels: {
+                        boxWidth: 12, font: { size: 11 }, padding: 16, color: _legendColor(),
+                        filter: item => item.text !== 'Lighter months',
+                    },
                 },
                 tooltip: {
+                    filter: item => item.dataset._role === 'balance' || item.dataset._role === 'low',
                     callbacks: {
                         title: items => items.length ? fromDay(items[0].parsed.x) : '',
-                        label: ctx => ' ' + ctx.dataset.label + ': ' + _fmtCurrency(ctx.parsed.y),
+                        label: c => {
+                            if (c.dataset._role === 'low') return ' Lowest: ' + _fmtCurrency(c.parsed.y);
+                            const p = daily[c.dataIndex].point;
+                            const lines = [' Balance: ' + _fmtCurrency(c.parsed.y)];
+                            if (data.has_range && p) lines.push(' Range: ' + window.formatAmountAbbrev(p.low) + ' … ' + window.formatAmountAbbrev(p.high));
+                            return lines;
+                        },
                     },
                 },
             },
@@ -273,59 +464,124 @@ function _renderChart(data) {
     });
 }
 
+function _renderPeriods(data) {
+    const body = document.getElementById('forecast-periods');
+    body.replaceChildren();
+    (data.periods || []).forEach(function(p) {
+        const tr = _el('tr', 'border-b border-subtle last:border-0');
+        const name = _el('td', 'py-2.5 pr-3 whitespace-nowrap');
+        name.appendChild(_el('div', 'font-medium', _fmtShortDate(p.start) + ' – ' + _fmtShortDate(p.end)));
+        if (p.partial) name.appendChild(_el('div', 'text-xs text-muted', 'part of month'));
+        tr.appendChild(name);
+
+        const income = p.income_scheduled + p.income_estimated;
+        // Abbreviated so the table fits a phone; the exact figure is in the tooltip.
+        const cell = (amount, cls, signed) => {
+            const td = _el('td', 'py-2.5 px-3 text-right tabular-nums whitespace-nowrap ' + cls,
+                amount ? (signed && amount > 0 ? '+' : '') + window.formatAmountAbbrev(amount) : '—');
+            if (amount) td.title = signed ? _fmtSigned(amount) : _fmtCurrency(amount);
+            return td;
+        };
+        tr.appendChild(cell(income, 'text-income'));
+        tr.appendChild(cell(p.outflow_scheduled, 'text-expense'));
+        tr.appendChild(cell(p.outflow_estimated, 'text-expense opacity-75'));
+        tr.appendChild(cell(p.net, 'font-semibold ' + _signClass(p.net), true));
+        tr.appendChild(cell(p.low_balance, p.low_balance < data.buffer ? 'text-danger font-semibold' : ''));
+        tr.appendChild(cell(p.closing_balance, 'font-semibold ' + (p.closing_balance < data.buffer ? 'text-danger' : '')));
+        body.appendChild(tr);
+    });
+}
+
+function _eventRow(ev, idx) {
+    const row = _el('div', 'flex items-center justify-between py-2.5 gap-3' + (idx > 0 ? ' border-t border-subtle' : ''));
+    const left = _el('div', 'min-w-0');
+    left.appendChild(_el('p', 'text-sm font-medium truncate', ev.label));
+    const meta = _el('p', 'text-xs text-muted flex flex-wrap items-center gap-2 mt-0.5');
+    meta.appendChild(_el('span', null, _fmtDate(ev.date)));
+    if (ev.source) meta.appendChild(_el('span', 'cg-badge', SOURCE_LABELS[ev.source] || ev.source));
+    if (ev.overdue_since) {
+        const chip = _el('span', 'cg-badge', 'Overdue since ' + _fmtShortDate(ev.overdue_since));
+        chip.style.color = 'var(--danger-text)';
+        meta.appendChild(chip);
+    }
+    left.appendChild(meta);
+    row.appendChild(left);
+    const signed = ev.signed !== undefined ? ev.signed : -ev.amount;
+    row.appendChild(_el('span', 'text-sm font-semibold amount tabular-nums flex-shrink-0 ' + (signed >= 0 ? 'text-income' : 'text-expense'), _fmtSigned(signed)));
+    return row;
+}
+
 function _renderEvents(data) {
     const container = document.getElementById('forecast-events');
     const emptyMsg = document.getElementById('forecast-events-empty');
     container.replaceChildren();
 
-    if (!data.events || data.events.length === 0) {
-        emptyMsg.classList.remove('hidden');
-        return;
+    const scheduled = (data.events || []).filter(e => !e.estimated);
+    document.getElementById('forecast-events-count').textContent = scheduled.length ? scheduled.length + ' items' : '';
+    emptyMsg.classList.toggle('hidden', scheduled.length > 0);
+    const SHOW = 8;
+    scheduled.forEach((ev, idx) => {
+        const row = _eventRow(ev, idx);
+        if (idx >= SHOW) row.classList.add('hidden', 'forecast-event-extra');
+        container.appendChild(row);
+    });
+    if (scheduled.length > SHOW) {
+        const more = _el('button', 'mt-2 text-xs text-accent hover:underline', 'Show all ' + scheduled.length);
+        more.type = 'button';
+        more.addEventListener('click', function() {
+            container.querySelectorAll('.forecast-event-extra').forEach(r => r.classList.remove('hidden'));
+            more.remove();
+        });
+        container.appendChild(more);
     }
-    emptyMsg.classList.add('hidden');
 
-    data.events.forEach((ev, idx) => {
-        const row = document.createElement('div');
-        row.className = 'flex items-center justify-between py-2.5 gap-3'
-            + (idx > 0 ? ' border-t border-subtle' : '')
-            + (ev.estimated ? ' opacity-60 border-dashed' : '');
+    const later = document.getElementById('forecast-later');
+    const laterList = document.getElementById('forecast-later-list');
+    laterList.replaceChildren();
+    (data.beyond_horizon || []).forEach((ev, idx) => laterList.appendChild(_eventRow({ ...ev, signed: -ev.amount, source: 'project_payment' }, idx)));
+    later.classList.toggle('hidden', !(data.beyond_horizon || []).length);
 
-        const left = document.createElement('div');
-        left.className = 'min-w-0';
+    const undated = document.getElementById('forecast-undated');
+    const undatedList = document.getElementById('forecast-undated-list');
+    undatedList.replaceChildren();
+    (data.undated_payments || []).forEach(function(p) {
+        const line = _el('div', 'flex justify-between gap-3');
+        line.appendChild(_el('span', 'truncate', p.label));
+        line.appendChild(_el('span', 'tabular-nums font-semibold', _fmtCurrency(p.amount)));
+        undatedList.appendChild(line);
+    });
+    undated.classList.toggle('hidden', !(data.undated_payments || []).length);
+}
 
-        const labelEl = document.createElement('p');
-        labelEl.className = 'text-sm font-medium truncate';
-        labelEl.textContent = ev.label;
+function _renderEstimates(data) {
+    const container = document.getElementById('forecast-estimates');
+    const emptyMsg = document.getElementById('forecast-estimates-empty');
+    container.replaceChildren();
+    const rows = data.estimates || [];
+    emptyMsg.classList.toggle('hidden', rows.length > 0);
+    const max = rows.reduce((m, r) => Math.max(m, r.in_horizon), 0) || 1;
 
-        const metaEl = document.createElement('p');
-        metaEl.className = 'text-xs text-muted flex items-center gap-2 mt-0.5';
-
-        const dateSpan = document.createElement('span');
-        dateSpan.textContent = _fmtDate(ev.date);
-        metaEl.appendChild(dateSpan);
-
-        const chip = document.createElement('span');
-        chip.className = 'cg-badge';
-        chip.textContent = SOURCE_LABELS[ev.source] || ev.source;
-        metaEl.appendChild(chip);
-
-        if (ev.estimated) {
-            const estChip = document.createElement('span');
-            estChip.className = 'cg-badge';
-            estChip.textContent = 'Estimated';
-            metaEl.appendChild(estChip);
-        }
-
-        left.appendChild(labelEl);
-        left.appendChild(metaEl);
-
-        const amountEl = document.createElement('span');
-        amountEl.className = 'text-sm font-semibold amount tabular-nums flex-shrink-0 '
-            + (ev.signed >= 0 ? 'text-income' : 'text-expense');
-        amountEl.textContent = _fmtSigned(ev.signed);
-
-        row.appendChild(left);
-        row.appendChild(amountEl);
+    rows.forEach(function(r, idx) {
+        const row = _el('div', 'py-2.5' + (idx > 0 ? ' border-t border-subtle' : ''));
+        const top = _el('div', 'flex items-center justify-between gap-3');
+        const left = _el('div', 'min-w-0');
+        left.appendChild(_el('p', 'text-sm font-medium truncate', r.category_name));
+        const meta = _el('p', 'text-xs text-muted flex flex-wrap items-center gap-2 mt-0.5');
+        meta.appendChild(_el('span', 'cg-badge', r.basis === 'budget' ? 'Budget' : 'Typical month'));
+        meta.appendChild(_el('span', null, _fmtCurrency(r.per_period) + ' / month · ' + r.timing));
+        left.appendChild(meta);
+        top.appendChild(left);
+        const signed = r.type === 'income' ? r.in_horizon : -r.in_horizon;
+        top.appendChild(_el('span', 'text-sm font-semibold tabular-nums flex-shrink-0 ' + (signed >= 0 ? 'text-income' : 'text-expense'), _fmtSigned(signed)));
+        row.appendChild(top);
+        const bar = _el('div', 'h-1 rounded-full mt-2');
+        bar.style.background = 'var(--border-subtle)';
+        const fill = _el('div', 'h-1 rounded-full');
+        fill.style.width = Math.max(2, Math.round(r.in_horizon / max * 100)) + '%';
+        fill.style.background = r.type === 'income' ? 'var(--success, #16A34A)' : 'var(--danger, #DC2626)';
+        fill.style.opacity = '0.55';
+        bar.appendChild(fill);
+        row.appendChild(bar);
         container.appendChild(row);
     });
 }
@@ -336,6 +592,7 @@ function _setActiveHorizonButton(horizon) {
         btn.classList.toggle('cg-badge--brand', isActive);
         btn.classList.toggle('font-bold', isActive);
         btn.classList.toggle('text-muted', !isActive);
+        btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
         btn.style.background = isActive ? 'var(--brand-subtle)' : '';
     });
 }
@@ -343,18 +600,26 @@ function _setActiveHorizonButton(horizon) {
 function loadForecast(horizon) {
     _currentHorizon = horizon;
     _setActiveHorizonButton(horizon);
-    fetch('/api/forecast/data?horizon=' + horizon)
-        .then(r => r.json())
+    const params = new URLSearchParams({ horizon: String(horizon) });
+    if (!document.getElementById('forecast-include-estimates').checked) params.set('estimates', 'false');
+    const actual = _storedBalance();
+    if (actual !== null) params.set('start_balance', String(actual));
+    fetch('/api/forecast/data?' + params.toString())
+        .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
         .then(data => {
+            _renderBalancePanel(data);
             _renderSummary(data);
             const nothingScheduled = (!data.events || data.events.length === 0) && !data.horizon_net;
             document.getElementById('forecast-empty').classList.toggle('hidden', !nothingScheduled);
-            const est = data.estimate_source === 'spending_average';
-            document.getElementById('forecast-estimate-note').classList.toggle('hidden', !est);
-            if (est) document.getElementById('forecast-estimate-days').textContent = data.estimate_days;
+            const note = document.getElementById('forecast-estimate-note');
+            note.textContent = _estimateNote(data);
+            note.classList.toggle('hidden', nothingScheduled);
             document.getElementById('forecast-chart-card').classList.toggle('hidden', nothingScheduled);
+            document.getElementById('forecast-periods-card').classList.toggle('hidden', nothingScheduled);
             if (!nothingScheduled) _renderChart(data);
+            _renderPeriods(data);
             _renderEvents(data);
+            _renderEstimates(data);
         })
         .catch(() => {
             if (window.showToast) showToast('Failed to load forecast data', 'error');
@@ -366,6 +631,29 @@ document.querySelectorAll('.forecast-horizon-btn').forEach(function(btn) {
         loadForecast(Number(btn.dataset.horizon));
     });
 });
+
+document.getElementById('forecast-include-estimates').addEventListener('change', function() {
+    loadForecast(_currentHorizon);
+});
+
+document.getElementById('balance-form').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const raw = document.getElementById('forecast-actual-balance').value;
+    if (raw === '' || isNaN(Number(raw))) return;
+    _storeBalance(Number(raw));
+    loadForecast(_currentHorizon);
+});
+
+document.getElementById('balance-reset').addEventListener('click', function() {
+    _storeBalance(null);
+    document.getElementById('forecast-actual-balance').value = '';
+    loadForecast(_currentHorizon);
+});
+
+(function() {
+    const stored = _storedBalance();
+    if (stored !== null) document.getElementById('forecast-actual-balance').value = stored;
+})();
 
 loadForecast(_currentHorizon);
 </script>
