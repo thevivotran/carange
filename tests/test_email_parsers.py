@@ -1,10 +1,15 @@
 """Tests for the email_worker parsers — Timo, VNPay, UOB, and Grab."""
 
 from datetime import date
+from email.header import Header
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 
+import pytest
+
+from email_worker.email_parser import extract_email_parts, route_and_parse
 from email_worker.parsers.timo import TimoParser
+from email_worker.parsers.vcb import VCBParser
 
 DEBIT_BODY = (
     "Hi Vo Tran The Vi,\n\n"
@@ -493,3 +498,184 @@ class TestLooksLikeMarkupSoup:
         from email_worker.email_parser import _looks_like_markup_soup
 
         assert _looks_like_markup_soup("   \n  ") is True
+
+
+# ── VCBParser ─────────────────────────────────────────────────────────────────
+# All names, account and order numbers below are invented.
+
+_VCB_SENDER = "VCB Digibank <VCBDigibank@info.vietcombank.com.vn>"
+_VCB_SUBJECT = "Biên lai chuyển tiền qua tài khoản"
+
+
+def _vcb_receipt_rows(beneficiary="LE THI MAU", details="NGUYEN VAN THU chuyen tien", amount="51,000"):
+    return [
+        ("Ngày, giờ giao dịch", "Trans. Date, Time", "13:47 Thứ Tư 23/12/2026"),
+        ("Số lệnh giao dịch", "Order Number", "10000000001"),
+        ("Tài khoản nguồn", "Debit Account", "0000000001"),
+        ("Tên người chuyển tiền", "Remitter’s name", "NGUYEN VAN THU"),
+        ("Tài khoản người hưởng", "Credit Account", "0000000002"),
+        ("Tên người hưởng", "Beneficiary Name", beneficiary),
+        ("Tên ngân hàng hưởng", "Beneficiary Bank Name", "Ngân hàng Thử Nghiệm"),
+        ("Số tiền", "Amount", f"{amount} VND"),
+        ("Loại phí", "Charge Code", "Người chuyển trả Exclude"),
+        ("Số tiền phí", "Charge Amount", "1,000 VND"),
+        ("VAT", "", "100 VND"),
+        ("Net income", "", "900 VND"),
+        ("Nội dung chuyển tiền", "Details of Payment", details),
+    ]
+
+
+def _vcb_html(rows=None, header=""):
+    cells = "".join(
+        f"<tr><td><b>{vi}</b><br/><i>{en}</i></td><td>{value}</td></tr>"
+        for vi, en, value in rows or _vcb_receipt_rows()
+    )
+    return (
+        f"<html><body>{header}<p>Vietcombank</p><p>{_VCB_SUBJECT}</p><p>(Payment Receipt)</p>"
+        f"<table>{cells}</table><p>Cám ơn Quý khách đã sử dụng dịch vụ của Vietcombank!</p></body></html>"
+    )
+
+
+def _vcb_message(subject=_VCB_SUBJECT, sender=_VCB_SENDER, html=None, plain=None) -> bytes:
+    msg = MIMEMultipart("alternative")
+    msg["From"] = sender
+    msg["Subject"] = Header(subject, "utf-8").encode()
+    if plain is not None:
+        msg.attach(MIMEText(plain, "plain", "utf-8"))
+    if html is not None:
+        msg.attach(MIMEText(html, "html", "utf-8"))
+    return msg.as_bytes()
+
+
+def _route(raw: bytes):
+    _, sender, subject, body_text, body_html = extract_email_parts(raw)
+    return route_and_parse(sender, subject, body_text, body_html)
+
+
+def _forward_plain(quote="", sender_label="From", bold="") -> str:
+    lines = [
+        "---------- Forwarded message ---------",
+        f"{sender_label}: VCBDigibank <VCBDigibank@info.vietcombank.com.vn>",
+        "Date: Wed, 23 Dec 2026 at 13:48",
+        f"Subject: {_VCB_SUBJECT}",
+        "To: <someone@example.com>",
+        "",
+        _VCB_SUBJECT,
+    ]
+    for vi, en, value in _vcb_receipt_rows():
+        lines += [f"{bold}{vi}{bold}", en, f"{bold}{value}{bold}"]
+    lines += ["Cám ơn Quý khách đã sử dụng dịch vụ của Vietcombank!"]
+    return "\n".join(quote + line for line in lines)
+
+
+class TestVCBReceipt:
+    def setup_method(self):
+        self.results, self.parser_name = _route(_vcb_message(html=_vcb_html()))
+
+    def test_one_expense(self):
+        assert self.parser_name == "VCBParser"
+        assert [r.tx_type for r in self.results] == ["expense"]
+
+    def test_amount_is_not_fee_vat_or_net(self):
+        assert self.results[0].amount == 51_000
+
+    def test_date(self):
+        assert self.results[0].date == date(2026, 12, 23)
+
+    def test_description(self):
+        assert self.results[0].description == "LE THI MAU – NGUYEN VAN THU chuyen tien"
+
+    def test_lands_in_review_and_outside_bulk_confirm(self):
+        assert self.results[0].confidence < 0.8
+
+
+@pytest.mark.parametrize(
+    "details,expected",
+    [
+        ("LE THI MAU chuyen tien", "LE THI MAU – chuyen tien"),
+        ("le thi mau", "LE THI MAU"),
+        ("tra tien cho LE THI MAU thang 5", "tra tien cho LE THI MAU thang 5"),
+        ("LE THI MAUVE gui", "LE THI MAU – LE THI MAUVE gui"),
+        ("", "LE THI MAU"),
+        ("tien nha\nthang 12", "LE THI MAU – tien nha thang 12"),
+    ],
+)
+def test_vcb_description_not_duplicated(details, expected):
+    results, _ = _route(_vcb_message(html=_vcb_html(_vcb_receipt_rows(details=details))))
+    assert results[0].description == expected
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        _vcb_message(
+            subject=f"Fwd: {_VCB_SUBJECT}",
+            sender="me@example.com",
+            plain=_forward_plain(),
+            html=_vcb_html(),
+        ),
+        _vcb_message(subject=f"Fwd: {_VCB_SUBJECT}", sender="me@example.com", plain=_forward_plain(quote="> ")),
+        _vcb_message(subject=f"Fwd: {_VCB_SUBJECT}", sender="me@example.com", plain=_forward_plain(bold="*")),
+        _vcb_message(subject=f"Fwd: {_VCB_SUBJECT}", sender="me@example.com", plain=_forward_plain(sender_label="Từ")),
+        _vcb_message(
+            subject=f"Fwd: {_VCB_SUBJECT}",
+            sender="me@example.com",
+            html=_vcb_html(
+                header="<div>From: <b>VCBDigibank</b> &lt;<a>VCBDigibank@info.vietcombank.com.vn</a>&gt;</div>"
+            ),
+        ),
+    ],
+    ids=["gmail", "quoted", "bold", "localised-header", "html-only"],
+)
+def test_vcb_manual_forward(raw):
+    results, parser_name = _route(raw)
+    assert parser_name == "VCBParser"
+    assert (results[0].amount, results[0].date) == (51_000, date(2026, 12, 23))
+    assert results[0].description == "LE THI MAU – NGUYEN VAN THU chuyen tien"
+
+
+@pytest.mark.parametrize(
+    "subject,sender,body",
+    [
+        (
+            "XÁC NHẬN ĐỒNG Ý CÁC ĐIỀU KIỆN GIAO DỊCH CHUNG VỀ BẢO VỆ DỮ LIỆU CÁ NHÂN CỦA VIETCOMBANK",
+            _VCB_SENDER,
+            "Quý khách đã đồng ý điều kiện giao dịch chung.",
+        ),
+        ("[QC] Hoàn tiền", "info@info.vietcombank.com.vn", "Chi tiêu và nhận 500,000 VND. Số tiền: 500,000 VND"),
+        ("Fwd: [TB] Thông báo biểu phí", "info@info.vietcombank.com.vn", "Số tiền: 11,000 VND"),
+        ("Thông báo giao dịch", "alerts@otherbank.example", "Không liên quan"),
+    ],
+    ids=["consent", "advert", "notice", "other-bank"],
+)
+def test_vcb_ignores_non_transaction_mail(subject, sender, body):
+    assert _route(_vcb_message(subject=subject, sender=sender, plain=body)) == ([], "none")
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        "<p>Vietcombank</p><p>Bố cục hoàn toàn mới: 75,000 VND</p>",
+        _vcb_html([r for r in _vcb_receipt_rows() if r[0] != "Số tiền"]),
+        _vcb_html([r for r in _vcb_receipt_rows() if r[0] != "Ngày, giờ giao dịch"]),
+        _vcb_html(_vcb_receipt_rows(amount="0")),
+        _vcb_html().replace("23/12/2026", "31/02/2026"),
+    ],
+    ids=["new-layout", "no-amount", "no-date", "zero-amount", "bad-date"],
+)
+def test_vcb_unreadable_receipt_is_claimed_without_transaction(html):
+    assert _route(_vcb_message(html=html)) == ([], "VCBParser")
+
+
+@pytest.mark.parametrize(
+    "body,tx_type",
+    [
+        ("Số tiền: 200,000 VND\nNgày 05/06/2026\nNội dung: tien dien", "expense"),
+        ("Ghi có: 200,000 VND\nNgày 05/06/2026\nNội dung: tien dien", "income"),
+    ],
+)
+def test_vcb_balance_alert(body, tx_type):
+    results = VCBParser().parse(_VCB_SENDER, "Biến động số dư", body, "")
+    assert [(r.tx_type, r.amount, r.date, r.description) for r in results] == [
+        (tx_type, 200_000, date(2026, 6, 5), "tien dien")
+    ]

@@ -3,6 +3,8 @@
 import email
 import logging
 import re
+from email.errors import HeaderParseError
+from email.header import decode_header, make_header
 from email.message import Message
 
 from bs4 import BeautifulSoup
@@ -84,8 +86,8 @@ def extract_email_parts(raw_message: bytes) -> tuple[str, str, str, str, str]:
     msg: Message = email.message_from_bytes(raw_message)
 
     message_id = (msg.get("Message-ID") or msg.get("Message-Id") or "").strip()
-    sender = (msg.get("From") or "").strip()
-    subject = (msg.get("Subject") or "").strip()
+    sender = decode_mime_header(msg.get("From"))
+    subject = decode_mime_header(msg.get("Subject"))
 
     body_text = ""
     body_html = ""
@@ -143,6 +145,22 @@ def route_and_parse(
             if claimed_by == "none":
                 claimed_by = parser_name
     return [], claimed_by
+
+
+def decode_mime_header(value) -> str:
+    """Decode RFC 2047 "=?utf-8?b?…?=" headers; Vietnamese subjects arrive encoded.
+
+    The result is stored in the database, so folding and control characters are
+    removed: an encoded NUL would make PostgreSQL reject the insert.
+    """
+    raw = str(value or "")
+    try:
+        text = str(make_header(decode_header(raw)))
+    except (HeaderParseError, LookupError, ValueError):
+        text = raw
+    text = re.sub(r"[\r\n]+(?=[ \t])", "", text)
+    text = re.sub(r"[\x00-\x1f\x7f]+", " ", text)
+    return text.encode("utf-8", "replace").decode("utf-8").strip()
 
 
 def _decode_part(part: Message) -> str:
