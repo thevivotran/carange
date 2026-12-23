@@ -16,6 +16,8 @@ Covers:
 
 from datetime import date, datetime, timedelta, timezone
 
+import pytest
+
 
 from app.models.database import EmailIngestLog
 
@@ -331,3 +333,43 @@ def test_get_dashboard_data_uses_matview_when_available(db_session, monkeypatch)
 
     assert result["summary"]["total_income"] == 5_000_000
     assert result["summary"]["total_expense"] == 2_000_000
+
+
+def _raw_with_headers(sender: bytes, subject: bytes) -> bytes:
+    return b"From: " + sender + b"\r\nSubject: " + subject + b"\r\n\r\nbody\r\n"
+
+
+def test_create_log_row_decodes_rfc2047_headers(db_session):
+    from email.header import Header
+
+    from email_worker.worker import _create_log_row
+
+    sender = f"{Header('Ngân hàng Thử', 'utf-8').encode()} <alerts@bank.example>"
+    subject = Header("Biên lai chuyển tiền qua tài khoản", "utf-8").encode()
+
+    row = _create_log_row(db_session, "<enc@bank.example>", _raw_with_headers(sender.encode(), subject.encode()))
+
+    assert row.sender == "Ngân hàng Thử <alerts@bank.example>"
+    assert row.subject == "Biên lai chuyển tiền qua tài khoản"
+
+
+@pytest.mark.parametrize(
+    "subject,expected",
+    [
+        (b"=?utf-8?q?a=00b=0D=0Ac?=", "a b c"),
+        (b"folded\r\n subject", "folded subject"),
+        ("thô chưa mã hóa".encode(), None),
+        (b"=?utf-8?b?A?=", "=?utf-8?b?A?="),
+        (b"=?no-such-charset?q?x?=", "=?no-such-charset?q?x?="),
+        (b"x" * 600, "x" * 500),
+    ],
+    ids=["control-chars", "folded", "raw-8bit", "bad-base64", "bad-charset", "too-long"],
+)
+def test_create_log_row_survives_odd_headers(db_session, subject, expected):
+    from email_worker.worker import _create_log_row
+
+    row = _create_log_row(db_session, "<odd@bank.example>", _raw_with_headers(b"a@bank.example", subject))
+
+    assert row.id
+    if expected is not None:
+        assert row.subject == expected

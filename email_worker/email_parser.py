@@ -86,8 +86,8 @@ def extract_email_parts(raw_message: bytes) -> tuple[str, str, str, str, str]:
     msg: Message = email.message_from_bytes(raw_message)
 
     message_id = (msg.get("Message-ID") or msg.get("Message-Id") or "").strip()
-    sender = _decode_header(msg.get("From"))
-    subject = _decode_header(msg.get("Subject"))
+    sender = decode_mime_header(msg.get("From"))
+    subject = decode_mime_header(msg.get("Subject"))
 
     body_text = ""
     body_html = ""
@@ -147,13 +147,20 @@ def route_and_parse(
     return [], claimed_by
 
 
-def _decode_header(value) -> str:
-    """Decode RFC 2047 "=?utf-8?b?…?=" headers; Vietnamese subjects arrive encoded."""
+def decode_mime_header(value) -> str:
+    """Decode RFC 2047 "=?utf-8?b?…?=" headers; Vietnamese subjects arrive encoded.
+
+    The result is stored in the database, so folding and control characters are
+    removed: an encoded NUL would make PostgreSQL reject the insert.
+    """
     raw = str(value or "")
     try:
-        return str(make_header(decode_header(raw))).strip()
+        text = str(make_header(decode_header(raw)))
     except (HeaderParseError, LookupError, ValueError):
-        return raw.strip()
+        text = raw
+    text = re.sub(r"[\r\n]+(?=[ \t])", "", text)
+    text = re.sub(r"[\x00-\x1f\x7f]+", " ", text)
+    return text.encode("utf-8", "replace").decode("utf-8").strip()
 
 
 def _decode_part(part: Message) -> str:

@@ -38,6 +38,7 @@ from imapclient import IMAPClient, SEEN
 
 from app.models.database import EmailIngestLog, ImapFolderState, SessionLocal
 from app.services.settings_service import get_setting, set_setting
+from email_worker.email_parser import decode_mime_header
 
 log = logging.getLogger("email_worker")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
@@ -148,8 +149,8 @@ def _create_log_row(db, message_id: str, raw: bytes) -> EmailIngestLog:
     compressed = _compress(raw)
     row = EmailIngestLog(
         message_id=message_id,
-        sender=(msg.get("From") or "").strip()[:200],
-        subject=(msg.get("Subject") or "").strip()[:500],
+        sender=decode_mime_header(msg.get("From"))[:200],
+        subject=decode_mime_header(msg.get("Subject"))[:500],
         received_at=_parse_received_at(raw),
         status="pending",
         created_at=datetime.now(timezone.utc),
