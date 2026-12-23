@@ -373,3 +373,25 @@ def test_create_log_row_survives_odd_headers(db_session, subject, expected):
     assert row.id
     if expected is not None:
         assert row.subject == expected
+
+
+def test_create_log_row_survives_non_ascii_charset_name(db_session):
+    from email_worker.worker import _create_log_row
+
+    raw = _raw_with_headers(b"a@bank.example", b"=?\xff?q?x?=")
+
+    assert _create_log_row(db_session, "<charset@bank.example>", raw).id
+
+
+def test_decode_mime_header_is_fast_on_hostile_input():
+    import time
+
+    from email_worker.email_parser import decode_mime_header
+
+    hostile = "=?utf-8?q?" + "=0D=0A" * 50_000 + "?="
+
+    started = time.perf_counter()
+    decode_mime_header(hostile)
+    decode_mime_header("\r\n" * 100_000)
+
+    assert time.perf_counter() - started < 1
