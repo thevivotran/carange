@@ -3,7 +3,7 @@
 import email
 import logging
 import re
-from email.errors import HeaderParseError
+from email.errors import MessageError
 from email.header import decode_header, make_header
 from email.message import Message
 
@@ -147,18 +147,23 @@ def route_and_parse(
     return [], claimed_by
 
 
+_MAX_HEADER_CHARS = 4000
+
+
 def decode_mime_header(value) -> str:
     """Decode RFC 2047 "=?utf-8?b?…?=" headers; Vietnamese subjects arrive encoded.
 
     The result is stored in the database, so folding and control characters are
     removed: an encoded NUL would make PostgreSQL reject the insert.
     """
-    raw = str(value or "")
+    # Cap before any processing: the sender controls the length, and the columns hold 500.
+    raw = str(value or "")[:_MAX_HEADER_CHARS]
     try:
         text = str(make_header(decode_header(raw)))
-    except (HeaderParseError, LookupError, ValueError):
+    except (MessageError, LookupError, ValueError):
         text = raw
-    text = re.sub(r"[\r\n]+(?=[ \t])", "", text)
+    # The lookbehind stops the match restarting inside a run of newlines (quadratic).
+    text = re.sub(r"(?<![\r\n])[\r\n]+(?=[ \t])", "", text)
     text = re.sub(r"[\x00-\x1f\x7f]+", " ", text)
     return text.encode("utf-8", "replace").decode("utf-8").strip()
 
