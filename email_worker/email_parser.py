@@ -3,6 +3,8 @@
 import email
 import logging
 import re
+from email.errors import HeaderParseError
+from email.header import decode_header, make_header
 from email.message import Message
 
 from bs4 import BeautifulSoup
@@ -84,8 +86,8 @@ def extract_email_parts(raw_message: bytes) -> tuple[str, str, str, str, str]:
     msg: Message = email.message_from_bytes(raw_message)
 
     message_id = (msg.get("Message-ID") or msg.get("Message-Id") or "").strip()
-    sender = (msg.get("From") or "").strip()
-    subject = (msg.get("Subject") or "").strip()
+    sender = _decode_header(msg.get("From"))
+    subject = _decode_header(msg.get("Subject"))
 
     body_text = ""
     body_html = ""
@@ -143,6 +145,15 @@ def route_and_parse(
             if claimed_by == "none":
                 claimed_by = parser_name
     return [], claimed_by
+
+
+def _decode_header(value) -> str:
+    """Decode RFC 2047 "=?utf-8?b?…?=" headers; Vietnamese subjects arrive encoded."""
+    raw = str(value or "")
+    try:
+        return str(make_header(decode_header(raw))).strip()
+    except (HeaderParseError, LookupError, ValueError):
+        return raw.strip()
 
 
 def _decode_part(part: Message) -> str:
