@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.10.0](https://github.com/thevivotran/carange/compare/v0.9.0...v0.10.0) (2026-12-23)
+
+
+### Features
+
+* **forecast:** project usual spending, likely range and monthly breakdown ([#116](https://github.com/thevivotran/carange/issues/116)) ([eedd19c](https://github.com/thevivotran/carange/commit/eedd19c3ba8a41b7edff10cd01dafc8718f526b6))
+
+
+### Bug Fixes
+
+* **email:** read Vietcombank transfer receipts and skip its other mail ([#120](https://github.com/thevivotran/carange/issues/120)) ([6f8960e](https://github.com/thevivotran/carange/commit/6f8960eaef7bcff1404b6dd7d85dc5a47245c165))
+* **security:** bound email header decoding so one mail cannot stall ingestion ([#121](https://github.com/thevivotran/carange/issues/121)) ([b6cfbd9](https://github.com/thevivotran/carange/commit/b6cfbd9f746917ac9bac399afedc1d36749ec144))
+* **security:** mask DB password and Telegram token in logs ([#117](https://github.com/thevivotran/carange/issues/117)) ([21997e3](https://github.com/thevivotran/carange/commit/21997e3197ac0a6eb48c06420b19dadd7bf1ab7d))
+* **ux:** make shared data-money inputs IME-safe too ([3dbe78e](https://github.com/thevivotran/carange/commit/3dbe78e31bc13d777a5e4f69fbac43c62693adee))
+* **ux:** Vietnamese alphabetical category order on every page ([bc3e05a](https://github.com/thevivotran/carange/commit/bc3e05a03eed5cae157a2bec34c3b2a309fbfded))
+* **ux:** Vietnamese IME-safe amount entry and Vietnamese category order ([f0e8fc1](https://github.com/thevivotran/carange/commit/f0e8fc1aa0d83e66a23e5139097200cfb7c5e6c7))
+
 ## [0.9.0](https://github.com/thevivotran/carange/compare/v0.8.0...v0.9.0) (2026-11-15)
 
 
