@@ -94,6 +94,18 @@ _EXPRESS_AMT_RE = re.compile(
     re.IGNORECASE,
 )
 
+# ─── Payment method ───────────────────────────────────────────────────────────
+# The card is only read between the payment label and the itemised section:
+# prices, order IDs, dates and phone numbers all contain 4-digit runs.
+_PAY_LABEL_RE = re.compile(r"Bạn trả bằng|Thanh toán bằng|Thanh toán bởi|Paid by", re.IGNORECASE)
+_PAY_END_RE = re.compile(r"Chi tiết|Details|Số lượng", re.IGNORECASE)
+_PAY_SECTION_CHARS = 200
+# A brand or a mask must precede the digits. The separators include NBSP (via \s).
+_CARD_RE = re.compile(
+    r"(?:Visa|Master\s*Card|JCB|Amex|American\s+Express|Napas|UnionPay|[•·*xX]{2})[\s•·*xX.-]*([0-9]{4})(?![0-9])",
+    re.IGNORECASE,
+)
+
 # ─── Date patterns ────────────────────────────────────────────────────────────
 # Food / short: "17 May 26 18:19" or "30 May 26 18:26"
 _DATE_SHORT = re.compile(
@@ -156,6 +168,8 @@ class GrabParser(BaseEmailParser):
                 description=desc,
                 confidence=0.90,
                 category_hint="Ăn uống",
+                is_food_order=True,
+                card_last4=self._extract_card(text),
             )
         ]
 
@@ -270,6 +284,14 @@ class GrabParser(BaseEmailParser):
             return _addr("pick-up"), _addr("drop-off")
         except Exception:
             return "", ""
+
+    def _extract_card(self, text: str) -> str | None:
+        label = _PAY_LABEL_RE.search(text)
+        if not label:
+            return None
+        section = text[label.end() : label.end() + _PAY_SECTION_CHARS]
+        card = _CARD_RE.search(_PAY_END_RE.split(section)[0])
+        return card.group(1) if card else None
 
     def _extract_restaurant(self, text: str):
         m = _RESTAURANT_RE.search(text)

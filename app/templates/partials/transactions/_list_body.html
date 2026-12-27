@@ -71,6 +71,11 @@
         <div class="flex-1 min-w-0">
           <p class="text-sm text-gray-700 truncate select-text cursor-text">{% if t.is_savings_related %}<i class="fas fa-piggy-bank text-accent-text mr-1"></i>{% endif %}{{ t.description or '-' }}</p>
           <p class="md:hidden text-xs text-text-muted truncate">{{ t.category.name if t.category else 'Uncategorized' }}</p>
+          {% if t.needs_review and t.spender %}
+          <span class="inline-flex items-center gap-1 text-xs text-text-muted font-medium mt-0.5" data-testid="spender-badge" title="Spender">
+            <i class="fas fa-user" aria-hidden="true"></i> {{ t.spender.name }}
+          </span>
+          {% endif %}
           {% if t.is_savings_related and t.savings_bundle and t.savings_bundle.maturity_date %}
           {% set days_until = (t.savings_bundle.maturity_date - today).days %}
           {% if days_until > 0 %}

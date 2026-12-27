@@ -36,6 +36,8 @@ class IngestItem:
     category_hint: Optional[str] = None
     payment_method: str = "bank_transfer"
     extra: dict = field(default_factory=dict)  # pass-through fields for future use
+    force_review: bool = False  # stays in review even if a rule says auto_approve
+    spender_user_id: Optional[int] = None
 
 
 def commit_ingest_batch(
@@ -76,6 +78,7 @@ def commit_ingest_batch(
             email_ingest_log_id=email_ingest_log_id,
             confidence_score=item.confidence,
             needs_review=item.confidence < REVIEW_THRESHOLD,
+            spender_user_id=item.spender_user_id,
         )
         db.add(tx)
         db.flush()  # populate tx.id so apply_rules can reference it
@@ -85,7 +88,7 @@ def commit_ingest_batch(
             tx.category_id = action.category_id
         if action.auto_approve:
             tx.needs_review = False
-        if action.force_needs_review:
+        if action.force_needs_review or item.force_review:
             tx.needs_review = True
 
         if _is_anomaly(db, item, tx.category_id):
@@ -117,6 +120,7 @@ def commit_ingest_batch(
                             "needs_review": tx.needs_review or False,
                             "category_id": tx.category_id,
                             "date": str(tx.date) if tx.date else None,
+                            "spender": tx.spender.name if tx.spender else None,
                         },
                     )
             except Exception:

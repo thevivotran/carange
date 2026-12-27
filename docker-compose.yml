@@ -50,6 +50,8 @@ services:
   #     - IMAP_HOST=imap.gmail.com
   #     - IMAP_USER=
   #     - IMAP_PASSWORD=   # Gmail App Password (requires 2FA enabled)
+  #     - GRAB_FAMILY_CARDS=     # optional, e.g. 1234 (see email_worker/README.md)
+  #     - GRAB_ACCOUNT_OWNERS=   # e.g. alice@example.com=Alice,bob@example.com=Bob
   #   depends_on:
   #     postgres:
   #       condition: service_healthy

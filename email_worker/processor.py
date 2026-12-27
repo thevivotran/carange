@@ -12,9 +12,9 @@ from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 
 from app.models.database import EmailIngestLog
-from app.services.ingest_service import IngestItem, commit_ingest_batch
+from app.services.ingest_service import commit_ingest_batch
 from email_worker.email_parser import route_and_parse
-from email_worker.parsers.base import ParsedEmailTransaction
+from email_worker.grab_split import to_ingest_items
 
 log = logging.getLogger("email_worker.processor")
 
@@ -47,21 +47,9 @@ def process_email(log_row: EmailIngestLog, raw_message: bytes, db: Session) -> N
         _done(db, log_row, count=0)
         return
 
-    items = [_to_ingest_item(p) for p in parsed]
+    items = to_ingest_items(parsed, raw_message, db)
     committed = commit_ingest_batch(db, items, source_tag="email", email_ingest_log_id=log_row.id)
     _done(db, log_row, count=len(committed))
-
-
-def _to_ingest_item(p: ParsedEmailTransaction) -> IngestItem:
-    return IngestItem(
-        date=p.date,
-        amount=p.amount,
-        tx_type=p.tx_type,
-        description=p.description,
-        confidence=p.confidence,
-        category_hint=p.category_hint,
-        payment_method=p.payment_method,
-    )
 
 
 def _done(db: Session, row: EmailIngestLog, count: int) -> None:
