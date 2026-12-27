@@ -11,7 +11,7 @@
     </span>
     <span class="text-text-muted tabular-nums">7 days:
         <span class="text-success font-medium">{{ worker_stats.done }} done</span>
-        {% if worker_stats.pending %} · <span class="text-amber-600 font-medium">{{ worker_stats.pending }} pending</span>{% endif %}
+        {% if worker_stats.pending %} · <span class="text-warning font-medium">{{ worker_stats.pending }} pending</span>{% endif %}
         {% if worker_stats.failed %} · <span class="text-danger font-medium">{{ worker_stats.failed }} failed</span>{% endif %}
     </span>
     {% if worker_stats.last_error %}
@@ -26,7 +26,7 @@
     <i class="fas fa-{{ 'search' if (search or status_filter != 'all') else 'envelope-open' }} text-3xl mb-3 block"></i>
     <p class="text-sm font-medium">{{ 'No emails match' if (search or status_filter != 'all') else 'No email receipts processed yet' }}</p>
     {% if not search and status_filter == 'all' %}
-    <p class="text-xs mt-1 text-gray-300">When Carange processes a receipt email, it appears here.</p>
+    <p class="text-xs mt-1 text-muted">When Carange processes a receipt email, it appears here.</p>
     {% endif %}
 </div>
 {% else %}
@@ -34,7 +34,7 @@
 <div class="flex items-center gap-3 px-4 py-1.5 bg-gray-50 border-b border-gray-100 sticky top-0 z-10">
     <span class="text-xs font-semibold text-text-muted uppercase tracking-wider whitespace-nowrap">{{ date_label }}</span>
     <div class="flex-1 border-t border-gray-200"></div>
-    <span class="text-xs text-gray-300 tabular-nums">{{ date_logs | length }}</span>
+    <span class="text-xs text-muted tabular-nums">{{ date_logs | length }}</span>
 </div>
 {% for log in date_logs %}
 {% set is_done   = log.status == 'done' %}
@@ -57,10 +57,10 @@
     </div>
 
     <span class="text-xs font-semibold px-2 py-0.5 rounded-full flex-shrink-0
-        {% if is_done %}bg-green-100 text-success
-        {% elif is_failed %}bg-red-100 text-danger
+        {% if is_done %}bg-green-100 text-success-text
+        {% elif is_failed %}bg-red-100 text-danger-text
         {% elif is_proc %}bg-amber-100 text-amber-700
-        {% else %}bg-gray-100 text-gray-500{% endif %}">
+        {% else %}bg-gray-100 text-gray-600{% endif %}">
         {{ log.status }}
     </span>
 

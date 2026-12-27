@@ -743,7 +743,7 @@
                         badge.appendChild(badgeIco);
                         badge.appendChild(document.createTextNode(' Unpaid'));
                     } else {
-                        badge.className = 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-income';
+                        badge.className = 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-success-text';
                         badgeIco.className = 'fas fa-check';
                         badge.appendChild(badgeIco);
                         badge.appendChild(document.createTextNode(' Settled'));
@@ -855,13 +855,13 @@
         if (t.is_advance && !t.advance_settled) {
             banner.className = 'flex items-center gap-3 px-4 py-3 bg-amber-50 border-b border-amber-200 rounded-t-2xl md:rounded-t-xl';
             const ico = document.createElement('i');
-            ico.className = 'fas fa-hand-holding-usd text-amber-500 flex-shrink-0';
+            ico.className = 'fas fa-hand-holding-usd text-warning flex-shrink-0';
             const textDiv = document.createElement('div');
             const title = document.createElement('p');
             title.className = 'text-sm font-semibold text-amber-700';
             title.textContent = 'Unpaid Advance';
             const sub = document.createElement('p');
-            sub.className = 'text-xs text-amber-600';
+            sub.className = 'text-xs text-warning';
             sub.textContent = 'Mark as settled once this has been repaid.';
             textDiv.appendChild(title);
             textDiv.appendChild(sub);
@@ -899,7 +899,7 @@
         amtSpan.className = 'text-2xl font-bold ' + (t.type === 'income' ? 'text-income' : 'text-expense');
         amtSpan.textContent = (t.type === 'income' ? '+' : '-') + formatVND(t.amount);
         const typeChip = document.createElement('span');
-        typeChip.className = 'text-xs px-2.5 py-1 rounded-full font-medium ' + (t.type === 'income' ? 'bg-green-100 text-income' : 'bg-red-100 text-expense');
+        typeChip.className = 'text-xs px-2.5 py-1 rounded-full font-medium ' + (t.type === 'income' ? 'bg-green-100 text-success-text' : 'bg-red-100 text-danger-text');
         typeChip.textContent = t.type === 'income' ? 'Income' : 'Expense';
         amtRow.appendChild(amtSpan);
         amtRow.appendChild(typeChip);

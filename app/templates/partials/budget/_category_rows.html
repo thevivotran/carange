@@ -91,12 +91,12 @@
     {% for r in rows %}
     {% if r.available_balance < 0 %}
       {% set used_pct = 100 %}
-      {% set color = '#ef4444' %}
+      {% set color = '#ef4444' %}{% set tone = 'text-expense' %}
     {% else %}
       {% set used_pct = [[r.cumulative_pct, 100] | min, 0] | max %}
-      {% if used_pct >= 95 %}{% set color = '#ef4444' %}
-      {% elif used_pct >= 75 %}{% set color = '#f59e0b' %}
-      {% else %}{% set color = '#22c55e' %}{% endif %}
+      {% if used_pct >= 95 %}{% set color = '#ef4444' %}{% set tone = 'text-expense' %}
+      {% elif used_pct >= 75 %}{% set color = '#f59e0b' %}{% set tone = 'text-warning' %}
+      {% else %}{% set color = '#22c55e' %}{% set tone = 'text-success' %}{% endif %}
     {% endif %}
     {% set rollover = r.cumulative_allocated - r.monthly_allocation - (r.cumulative_spent - r.this_month_spent) %}
     <div class="cat-card">
@@ -112,7 +112,7 @@
           <span class="font-bold {{ 'text-income' if r.available_balance >= 0 else 'text-expense' }}">
             {{ '' if r.available_balance >= 0 else '-' }}{{ fmt_vnd(r.available_balance | abs) }} left
           </span>
-          <button class="text-gray-300 hover:text-expense transition"
+          <button class="text-muted hover:text-expense transition"
                   title="Remove from budget"
                   onclick="removeCategory({{ r.category_id }}, '{{ r.category_name | e }}')">
             <i class="fas fa-trash-alt text-xs"></i>
@@ -134,7 +134,7 @@
             {{ fmt_vnd(r.monthly_allocation) }}/month
           {% endif %}
         </span>
-        <span style="color:{{ color }}">{{ 'Over budget' if r.available_balance < 0 else (100 - used_pct) | int ~ '% left' }}</span>
+        <span class="{{ tone }}">{{ 'Over budget' if r.available_balance < 0 else (100 - used_pct) | int ~ '% left' }}</span>
       </div>
     </div>
     {% endfor %}

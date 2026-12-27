@@ -80,6 +80,8 @@ CSS = _css_vars()
 LIGHT_PAIRS = [
     ("text-muted", WHITE),
     ("text-muted", SLATE_50),
+    ("text-muted", "#F1F5F9"),  # surface-sunken
+    ("text-muted", "#EFF5FF"),  # accent-subtle
     ("text-secondary", WHITE),
     ("income", WHITE),
     ("income", SLATE_50),
@@ -143,3 +145,22 @@ def test_tailwind_and_css_tokens_agree(tw_name, css_var):
 def test_contrast_helper():
     assert round(contrast("#000000", "#FFFFFF"), 1) == 21.0
     assert contrast("#FFFFFF", "#FFFFFF") == 1.0
+
+
+def _surface_tokens() -> dict[str, str]:
+    """Background tokens in the Tailwind config: surface-* and *-subtle, name → raw value."""
+    block = BASE_HTML[BASE_HTML.index("tailwind.config") :]
+    block = block[block.index("colors:") : block.index("fontFamily")]
+    return dict(re.findall(r"'?((?:surface-)[\w-]+|(?:[\w-]+-)?subtle(?:-2)?)'?:\s*'([^']+)'", block))
+
+
+def test_surface_tokens_follow_the_theme():
+    """A surface with a hardcoded light hex stays white in dark mode, hiding the text on it."""
+    dark = TOKENS_CSS[TOKENS_CSS.index('[data-theme="dark"]') :]
+    dark = dark[: dark.index("}")]
+    tokens = _surface_tokens()
+    assert {"surface-sunken", "surface-card", "danger-subtle", "subtle", "subtle-2"} <= tokens.keys()
+    for name, value in tokens.items():
+        m = re.fullmatch(r"var\((--[\w-]+)\)", value)
+        assert m, f"{name} is {value} — use var(--…) so it flips in dark mode"
+        assert f"{m.group(1)}:" in dark, f"{m.group(1)} has no dark-theme value in carange-tokens.css"

@@ -9,7 +9,7 @@
     <div id="notes-sidebar" class="w-full md:w-72 md:flex-shrink-0 bg-white border-r flex flex-col h-full">
         <div class="p-4 border-b flex items-center justify-between">
             {# The mobile top bar already shows "IOUs & Notes"; keep this heading for screen readers there. #}
-            <h1 class="sr-only md:not-sr-only text-lg font-bold text-gray-800"><i class="fas fa-sticky-note mr-2 text-yellow-500" aria-hidden="true"></i>IOUs &amp; Notes</h1>
+            <h1 class="sr-only md:not-sr-only text-lg font-bold text-gray-800"><i class="fas fa-sticky-note mr-2 text-warning" aria-hidden="true"></i>IOUs &amp; Notes</h1>
             <button onclick="newNote()" class="bg-brand-solid text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-brand-solid-hover transition flex items-center gap-1.5">
                 <i class="fas fa-plus text-xs"></i> New
             </button>
@@ -47,7 +47,7 @@
                 </button>
 
                 <input id="note-title" type="text" placeholder="Note title…"
-                    class="flex-1 text-xl font-semibold text-gray-800 bg-transparent border-none outline-none focus-visible:ring-2 focus-visible:ring-brand/40 rounded placeholder-gray-300"
+                    class="flex-1 text-xl font-semibold text-gray-800 bg-transparent border-none outline-none focus-visible:ring-2 focus-visible:ring-brand/40 rounded placeholder-gray-500"
                     oninput="scheduleSave()">
 
                 <select id="note-type" aria-label="Note type" onchange="toggleIouPanel(); scheduleSave()"
@@ -101,7 +101,7 @@
             </div>
 
             <textarea id="note-content"
-                class="flex-1 w-full p-6 bg-gray-50 text-gray-800 text-base leading-relaxed resize-none outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/40 font-mono placeholder-gray-300"
+                class="flex-1 w-full p-6 bg-gray-50 text-gray-800 text-base leading-relaxed resize-none outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/40 font-mono placeholder-gray-500"
                 placeholder="Start writing…"
                 oninput="scheduleSave()"></textarea>
 

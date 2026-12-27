@@ -292,7 +292,7 @@
                 console.error('Error completing savings:', error);
                 showToast('Failed to mark bundle as completed', 'error');
             }
-        }, 'Mark Completed', 'bg-green-600 hover:bg-green-700');
+        }, 'Mark Completed', 'bg-green-700 hover:bg-green-800');
     }
 
     function rolloverSavings(id) {
@@ -373,9 +373,9 @@
                         (b.deleted_at ? ' \u00b7 deleted ' + new Date(b.deleted_at).toLocaleDateString() : '')));
                     var actions = _el('div', 'flex gap-2 flex-shrink-0');
                     actions.appendChild(_trashButton('fas fa-undo mr-1', 'Restore',
-                        'bg-accent-subtle text-accent hover:bg-accent-hover', function() { restoreBundle(b.id); }));
+                        'bg-accent-subtle text-accent-text hover:bg-accent-subtle-2', function() { restoreBundle(b.id); }));
                     actions.appendChild(_trashButton('fas fa-times mr-1', 'Delete',
-                        'bg-danger-subtle text-danger hover:bg-danger-hover', function() { hardDeleteBundle(b.id); }));
+                        'bg-danger-subtle text-danger-text hover:bg-red-100', function() { hardDeleteBundle(b.id); }));
                     row.appendChild(info);
                     row.appendChild(actions);
                     list.appendChild(row);

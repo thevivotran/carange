@@ -21,6 +21,11 @@ Colour tokens:
   semantic-color-token raw text-(green|red|emerald|rose)-NNN → use text-income / text-expense /
                        text-success / text-danger (tokens are contrast-checked in both themes)
 
+  dark-tint-override   light tints (bg-white, bg-red-50, hover:bg-blue-50, …) need a matching .dark rule
+                       in base.html, or they stay near-white under light text (file-level)
+  unknown-color-token  text-muted / bg-surface-* / border-default … must exist in the Tailwind config;
+                       the CDN build silently emits nothing for a name it doesn't know (file-level)
+
 Brand:
   primary-action-brand Add/Save/Create/New/Edit Budgets buttons use bg-brand, not blue/indigo (file-level)
   primary-button-contrast filled buttons with visible text use bg-brand-solid (white on
@@ -274,12 +279,102 @@ def _check_clickable_div(text: str, path: Path) -> list[str]:
     return violations
 
 
+# Colour utilities as written in class="…" or in JS strings, with any variant prefix.
+_UTILITY = re.compile(
+    r"(?<![\w.\\/:-])((?:[a-z-]+:)*)(bg|text|border|ring|divide|placeholder|from|via|to)-([a-z][\w-]*)(?:/\d+)?(?![\w-])"
+)
+_LIGHT_TINT = re.compile(
+    r"white|(?:gray|slate|red|green|blue|amber|yellow|orange|purple|indigo|emerald|teal|pink|rose)-(?:50|100|200|300)"
+)
+# Names that belong to our token vocabulary (as opposed to text-sm, border-t, bg-cover, …)
+_TOKEN_NAME = re.compile(
+    r"(?:primary|secondary|muted|default|subtle|brand|accent|income|expense|success|warning|danger|info|surface"
+    r"|text-(?:primary|secondary|muted))(?:-[a-z0-9-]+)?"
+)
+
+
+def _own_styles(text: str) -> str:
+    """Contents of the file's <style> blocks (where .dark overrides live)."""
+    return "\n".join(re.findall(r"<style>(.*?)</style>", text, re.DOTALL))
+
+
+def _without_styles(text: str) -> str:
+    """Blank out <style> blocks and the Tailwind config (definitions, not usages), keeping line numbers."""
+    return re.sub(
+        r"<style>.*?</style>|tailwind\.config\s*=.*?</script>",
+        lambda m: "\n" * m.group(0).count("\n"),
+        text,
+        flags=re.DOTALL,
+    )
+
+
+def _config_colours(text: str) -> dict[str, set[str]]:
+    """Colour names declared by the inline tailwind.config: {'colors': {...}, 'borderColor': {...}}."""
+    found: dict[str, set[str]] = {}
+    for section in ("colors", "borderColor"):
+        names: set[str] = set()
+        start = re.search(rf"\b{section}:\s*\{{", text)
+        path: list[str] = []
+        for m in re.finditer(r"([\w'-]+):\s*(\{|'[^']*')|\}", text[start.end() :] if start else ""):
+            if m.group(0) == "}":
+                if not path:
+                    break
+                path.pop()
+            elif m.group(2) == "{":
+                path.append(m.group(1).strip("'"))
+            else:
+                names.add("-".join([*path, m.group(1).strip("'")]).removesuffix("-DEFAULT"))
+        found[section] = names
+    return found
+
+
+def _theme_source(text: str) -> str:
+    """Pages with their own Tailwind config (the profile picker) are checked against it, the rest against base."""
+    return text if "tailwind.config" in text else (TEMPLATES_DIR / "base.html").read_text(encoding="utf-8")
+
+
+def _check_dark_tint_override(text: str, path: Path) -> list[str]:
+    """A light tint without a .dark counterpart is a white box with invisible text in dark mode."""
+    styles = _own_styles(_theme_source(text))
+    violations = []
+    for m in _UTILITY.finditer(_without_styles(text)):
+        variants, prop, name = m.groups()
+        if prop != "bg" or not _LIGHT_TINT.fullmatch(name) or "dark:" in variants or "/" in m.group(0):
+            continue
+        cls = f"{variants}bg-{name}"
+        if variants == "focus:":  # only used on form controls, which .dark input/select already pins
+            continue
+        if re.search(r"\.dark [^{]*\." + re.escape(cls.replace(":", "\\:")) + r"(?![\w-])", styles):
+            continue
+        lineno = text.count("\n", 0, m.start()) + 1
+        violations.append(f"{path}:{lineno}: [dark-tint-override] '{cls}' has no .dark rule — add one or use a token")
+    return violations
+
+
+def _check_unknown_color_token(text: str, path: Path) -> list[str]:
+    """Token-style utilities must resolve, otherwise the element silently gets no colour at all."""
+    config = _config_colours(_theme_source(text))
+    violations = []
+    for m in _UTILITY.finditer(_without_styles(text)):
+        _, prop, name = m.groups()
+        if not _TOKEN_NAME.fullmatch(name):
+            continue
+        known = config["colors"] | (config["borderColor"] if prop == "border" else set())
+        if name in known:
+            continue
+        lineno = text.count("\n", 0, m.start()) + 1
+        violations.append(f"{path}:{lineno}: [unknown-color-token] '{prop}-{name}' is not in the Tailwind config")
+    return violations
+
+
 _FILE_RULES = [
     _check_clickable_div,
     _check_primary_action_brand,
     _check_label_association,
     _check_primary_button_contrast,
     _check_icon_btn_label,
+    _check_dark_tint_override,
+    _check_unknown_color_token,
 ]
 
 
@@ -713,3 +808,47 @@ def test_clickable_div_with_role_and_tabindex_passes():
 def test_clickable_backdrop_exempt():
     html = '<div class="absolute inset-0" onclick="closeDrawer()"></div>'
     assert not _check_clickable_div(html, Path("x.html"))
+
+
+# ── dark-tint-override ────────────────────────────────────────────────────────
+
+
+def test_dark_tint_without_override_flagged():
+    assert _check_dark_tint_override('<div class="bg-teal-50">x</div>', Path("x.html"))
+
+
+def test_dark_tint_hover_variant_needs_its_own_override():
+    """.dark .bg-pink-50 would not cover hover:bg-pink-50 — the variant is a different class."""
+    assert _check_dark_tint_override('<button class="hover:bg-pink-50">x</button>', Path("x.html"))
+    assert not _check_dark_tint_override('<button class="hover:bg-red-50">x</button>', Path("x.html"))
+
+
+def test_dark_tint_in_js_string_flagged():
+    assert _check_dark_tint_override("<script>el.className = 'p-2 bg-teal-100';</script>", Path("x.html"))
+
+
+def test_dark_tint_token_passes():
+    assert not _check_dark_tint_override('<div class="bg-surface-sunken bg-white">x</div>', Path("x.html"))
+
+
+# ── unknown-color-token ───────────────────────────────────────────────────────
+
+
+def test_unknown_color_token_flagged():
+    assert _check_unknown_color_token('<p class="text-accent-bogus">x</p>', Path("x.html"))
+    assert _check_unknown_color_token('<p class="hover:bg-danger-hover">x</p>', Path("x.html"))
+
+
+def test_known_color_tokens_pass():
+    html = '<p class="text-muted text-secondary bg-surface-sunken border-default bg-success/90 text-sm">x</p>'
+    assert not _check_unknown_color_token(html, Path("x.html"))
+
+
+def test_border_only_tokens_rejected_elsewhere():
+    assert _check_unknown_color_token('<p class="bg-default">x</p>', Path("x.html"))
+
+
+def test_standalone_page_checked_against_its_own_config():
+    html = "<script>tailwind.config = { theme: { extend: { colors: { primary: '#2563EB' } } } }</script>"
+    assert _check_unknown_color_token(html + '<b class="bg-brand-solid">x</b>', Path("x.html"))
+    assert not _check_unknown_color_token(html + '<b class="bg-primary">x</b>', Path("x.html"))

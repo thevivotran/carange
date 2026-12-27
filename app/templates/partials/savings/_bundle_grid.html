@@ -89,13 +89,13 @@
         {% if bundle.interest_rate %}
         <div class="flex justify-between text-sm">
           <span class="text-muted">Interest per year (est.):</span>
-          <span class="font-semibold text-brand amount tabular-nums">{{ ((balance | float) * bundle.interest_rate / 100) | currency }}</span>
+          <span class="font-semibold text-brand-text amount tabular-nums">{{ ((balance | float) * bundle.interest_rate / 100) | currency }}</span>
         </div>
         {% endif %}
         {% else %}
         <div class="flex justify-between text-sm">
           <span class="text-muted">Interest at maturity:</span>
-          <span class="font-semibold text-brand amount tabular-nums">{{ interest | currency(signed=true) }} ({{ interest_pct }}%)</span>
+          <span class="font-semibold text-brand-text amount tabular-nums">{{ interest | currency(signed=true) }} ({{ interest_pct }}%)</span>
         </div>
         {% endif %}
         {% if bundle.interest_rate %}
