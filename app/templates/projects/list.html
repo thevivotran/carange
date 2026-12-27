@@ -261,7 +261,7 @@
         </div>
         <div class="flex gap-3 mt-5">
             <button onclick="closeMarkPaidModal()" class="flex-1 px-4 py-2.5 border rounded-lg hover:bg-gray-50 text-sm font-medium">Cancel</button>
-            <button onclick="confirmMarkPaid()" class="flex-1 px-4 py-2.5 bg-green-600 text-white rounded-lg hover:bg-green-700 text-sm font-medium">Confirm Paid</button>
+            <button onclick="confirmMarkPaid()" class="flex-1 px-4 py-2.5 bg-green-700 text-white rounded-lg hover:bg-green-800 text-sm font-medium">Confirm Paid</button>
         </div>
     </div>
 </div>
@@ -482,7 +482,7 @@
 
             const isPaid = p.status === 'paid';
             const badgeCls = isPaid
-                ? 'px-2 py-0.5 bg-green-100 text-income rounded-full text-xs font-medium'
+                ? 'px-2 py-0.5 bg-green-100 text-success-text rounded-full text-xs font-medium'
                 : 'px-2 py-0.5 bg-gray-100 text-gray-600 rounded-full text-xs font-medium';
             const dateStr = p.due_date ? formatDate(p.due_date) : 'Date not set';
 

@@ -46,7 +46,7 @@
                 <i class="fas fa-rotate mr-1"></i>{{ t.cadence | capitalize }}{% if t.next_run_at %} &middot; next {{ (t.next_run_at | app_date('short')) }}{% endif %}
             </span>
             {% else %}
-            <span class="text-gray-300 text-xs">—</span>
+            <span class="text-muted text-xs">—</span>
             {% endif %}
         </td>
         <td class="px-4 py-3 text-right font-semibold {{ 'text-income' if t.type == 'income' else 'text-expense' }}">

@@ -127,7 +127,7 @@
         <!-- Actions -->
         <div class="flex gap-2 pt-3 border-t" style="border-color: var(--border-subtle)">
           <button onclick="editIncomeSource({{ source.id }})"
-                  class="flex-1 bg-accent-subtle text-accent-text py-2 rounded-lg hover:bg-accent-hover transition text-sm font-medium">
+                  class="flex-1 bg-accent-subtle text-accent-text py-2 rounded-lg hover:bg-accent-subtle-2 transition text-sm font-medium">
             <i class="fas fa-edit mr-1"></i>Edit
           </button>
           <button onclick="deleteIncomeSource({{ source.id }}, '{{ (source.employer or 'this income source') | e }}')"

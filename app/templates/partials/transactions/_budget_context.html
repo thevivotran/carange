@@ -3,11 +3,11 @@
 {% else %}
   {% set bar_pct = [[snap.usage_pct, 100] | min, 0] | max %}
   {% if snap.status == 'On track' %}
-    {% set bar_color = '#22c55e' %}
+    {% set bar_color = '#22c55e' %}{% set tone = 'text-success' %}
   {% elif snap.status == 'Watch' %}
-    {% set bar_color = '#f59e0b' %}
+    {% set bar_color = '#f59e0b' %}{% set tone = 'text-warning' %}
   {% else %}
-    {% set bar_color = '#ef4444' %}
+    {% set bar_color = '#ef4444' %}{% set tone = 'text-expense' %}
   {% endif %}
   <div class="space-y-1.5">
     <div class="w-full bg-gray-100 rounded-full h-2.5">
@@ -17,7 +17,7 @@
       <span class="text-gray-600">
         {{ snap.spent | currency }} / {{ snap.allocated | currency }} &middot; {{ snap.left | currency }} left
       </span>
-      <span class="font-medium" style="color:{{ bar_color }}">{{ snap.status }}</span>
+      <span class="font-medium {{ tone }}">{{ snap.status }}</span>
     </div>
     <p class="text-xs text-text-muted">{{ snap.usage_pct }}% spent &middot; {{ snap.pace_status }}</p>
   </div>

@@ -17,6 +17,9 @@
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
 
+    <!-- Design tokens (shared with base.html; this page doesn't extend it) -->
+    <link rel="stylesheet" href="{{ static_url('css/carange-tokens.css') }}">
+
     <!-- Font Awesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
@@ -25,20 +28,25 @@
     <script>
         tailwind.config = {
             darkMode: 'class',
-            theme: { extend: { colors: { primary: '#2563EB', secondary: '#059669', danger: '#EF4444',
-                brand: { DEFAULT: '#F97316', hover: '#EA5A0B', press: '#C2440A' } } } }
+            theme: { extend: { colors: { primary: '#2563EB', danger: 'var(--danger)', 'text-muted': 'var(--text-muted)',
+                brand: { DEFAULT: '#F97316', hover: '#EA5A0B', press: '#C2440A',
+                         solid: 'var(--brand-solid)', 'solid-hover': 'var(--brand-solid-hover)' } } } }
         }
     </script>
 
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
-        body { font-family: 'Inter', sans-serif; }
+        body { font-family: var(--font-sans); }
         .dark body { background-color: #0F172A; }
         .dark .bg-white { background-color: #1E293B !important; }
         .dark .bg-gray-50 { background-color: #0F172A !important; }
         .dark .text-gray-800 { color: #E2E8F0 !important; }
         .dark .text-gray-700 { color: #CBD5E1 !important; }
-        .dark .text-gray-500, .dark .text-text-muted { color: #94A3B8 !important; }
+        .dark .text-gray-600 { color: #CBD5E1 !important; }
+        .dark .text-gray-500 { color: #94A3B8 !important; }
+        .dark .hover\:bg-gray-50:hover { background-color: #334155 !important; }
+        .dark .hover\:bg-gray-100:hover { background-color: #3B4A60 !important; }
+        .dark .bg-red-50 { background-color: rgba(239,68,68,.20) !important; }
+        .dark .ring-offset-2 { --tw-ring-offset-color: #1E293B !important; }
         .dark .border, .dark .border-t { border-color: #334155 !important; }
         .dark input { background-color: #0F172A !important; color: #E2E8F0 !important; }
     </style>
@@ -49,7 +57,7 @@
 
             <div class="text-center mb-8">
                 <img src="/static/images/carange-icon.png" alt="" class="w-14 h-14 rounded-2xl mx-auto">
-                <h1 class="text-2xl font-extrabold mt-3"><span style="color:#2363E0">ca</span><span style="color:#F2730F">range</span></h1>
+                <h1 class="text-2xl font-extrabold mt-3"><span style="color:#2363E0">ca</span><span style="color:var(--brand-text)">range</span></h1>
                 <p class="text-sm text-gray-500 mt-1">Who's tracking today?</p>
             </div>
 

@@ -83,7 +83,7 @@
   /* Text */
   --text-primary:    var(--slate-800);
   --text-secondary:  var(--slate-600);
-  --text-muted:      var(--slate-500);
+  --text-muted:      #5E6E85; /* slate-500 is 4.3:1 on sunken/tinted panels */
   --text-inverse:    #FFFFFF;
   --text-on-brand:   #FFFFFF;
 

@@ -315,7 +315,7 @@ async function openEditModal(useSuggestions) {
         // the viewed month), flag it: editing here forks a new effective-from.
         if (!r.has_own_allocation) {
             const inherited = document.createElement('span');
-            inherited.className = 'text-[10px] uppercase tracking-wide text-amber-600 bg-amber-50 rounded px-1.5 py-0.5';
+            inherited.className = 'text-[10px] uppercase tracking-wide text-warning bg-amber-50 rounded px-1.5 py-0.5';
             inherited.textContent = 'inherited';
             inherited.title = 'No budget set for this month — value carried forward. Saving sets a new budget starting from the chosen month.';
             nameRow.appendChild(inherited);
@@ -553,7 +553,7 @@ async function openHistoryModal() {
             td.className = 'py-2 px-3 text-right';
             if (row) {
                 const usagePct = row.monthly_allocation > 0 ? Math.round(row.this_month_spent / row.monthly_allocation * 100) : 0;
-                const color = usagePct > 100 ? '#ef4444' : usagePct > 80 ? '#f59e0b' : '#22c55e';
+                const color = usagePct > 100 ? 'var(--expense)' : usagePct > 80 ? 'var(--warning)' : 'var(--success)';
 
                 const spentEl = document.createElement('div');
                 spentEl.className = 'font-semibold';
@@ -577,10 +577,10 @@ async function openHistoryModal() {
                         const deltaEl = document.createElement('div');
                         deltaEl.className = 'text-xs mt-0.5';
                         if (Math.abs(deltaPct) >= 5) {
-                            deltaEl.style.color = delta > 0 ? '#ef4444' : '#22c55e';
+                            deltaEl.style.color = delta > 0 ? 'var(--expense)' : 'var(--income)';
                             deltaEl.textContent = (delta > 0 ? '▲' : '▼') + ' ' + Math.abs(deltaPct) + '%';
                         } else {
-                            deltaEl.style.color = '#9ca3af';
+                            deltaEl.style.color = 'var(--text-muted)';
                             deltaEl.textContent = '→ stable';
                         }
                         td.appendChild(deltaEl);
@@ -588,7 +588,7 @@ async function openHistoryModal() {
                 }
             } else {
                 const dash = document.createElement('span');
-                dash.className = 'text-gray-300';
+                dash.className = 'text-muted';
                 dash.textContent = '—';
                 td.appendChild(dash);
             }

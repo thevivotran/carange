@@ -4,7 +4,7 @@
 {% block extra_css %}
 <style>
   .review-confirm-btn { color: var(--success-text); background: var(--success-subtle); }
-  .review-confirm-btn:hover, .review-confirm-btn:focus-visible { color: #fff; background: var(--success); }
+  .review-confirm-btn:hover, .review-confirm-btn:focus-visible { color: var(--text-inverse); background: var(--success); }
   .review-confirm-btn:focus-visible { box-shadow: inset 0 0 0 2px var(--success-text); }
 </style>
 {% endblock %}
@@ -158,7 +158,7 @@ async function approveAll() {
     const ok = await Alpine.store('confirm').show(
         'Approve all ' + rows.length + ' pending transactions?',
         'Approve all',
-        'bg-green-600 hover:bg-green-700'
+        'bg-green-700 hover:bg-green-800'
     );
     if (!ok) return;
 

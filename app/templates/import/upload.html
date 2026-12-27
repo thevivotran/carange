@@ -30,7 +30,7 @@
                 </button>
             </div>
             <div class="relative">
-                <i class="fas fa-search absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-300 text-xs pointer-events-none"></i>
+                <i class="fas fa-search absolute left-2.5 top-1/2 -translate-y-1/2 text-muted text-xs pointer-events-none"></i>
                 <input id="email-search" name="search" type="search"
                        placeholder="Search subject, sender…"
                        oninput="debouncedEmailSearch()"
@@ -95,7 +95,7 @@
 
 {% block extra_css %}
 <style>
-    .email-filter-btn.active-email-filter { background-color: #3B82F6; color: #fff; border-color: #3B82F6; }
+    .email-filter-btn.active-email-filter { background-color: #2563EB !important; color: #fff !important; border-color: #2563EB !important; }
 </style>
 {% endblock %}
 
