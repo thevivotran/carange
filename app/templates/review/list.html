@@ -132,6 +132,12 @@
       </span>
       {% endif %}
 
+      {% if tx.spender %}
+      <span class="cg-badge cg-badge--warning" data-testid="spender-badge" title="Spender">
+        <i class="fas fa-user text-[10px]" aria-hidden="true"></i> {{ tx.spender.name }}
+      </span>
+      {% endif %}
+
       <!-- Confidence bar — visual instead of raw % text -->
       {% if tx.confidence_score is not none %}
       {% set conf = (tx.confidence_score * 100) | int %}

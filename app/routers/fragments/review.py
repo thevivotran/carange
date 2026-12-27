@@ -14,7 +14,7 @@ router = APIRouter()
 def review_list(request: Request, db: Session = Depends(get_db)):
     transactions = (
         db.query(Transaction)
-        .options(joinedload(Transaction.category))
+        .options(joinedload(Transaction.category), joinedload(Transaction.spender))
         .filter(Transaction.needs_review == True, Transaction.deleted_at.is_(None))
         .order_by(Transaction.date.desc(), Transaction.confidence_score.asc())
         .limit(100)

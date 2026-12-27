@@ -211,6 +211,8 @@ def _build_message(evt: NotificationEvent, cfg: dict, db: Session | None = None)
                 log.warning("Budget snapshot failed for tx_ingested event %d: %s", evt.id, exc)
 
         bar_line = ("\n" + _budget_bar_line(snap)) if snap else ""
+        if payload.get("spender"):  # absent on events queued before spender was added
+            bar_line = f"\n👤 {_esc(payload['spender'])}" + bar_line
 
         if payload["needs_review"]:
             header = f"⚠️ <b>Needs review [{_esc(source_label)}]</b>"

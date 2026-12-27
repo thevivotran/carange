@@ -89,6 +89,17 @@ cycle; host/credential/folder changes trigger a clean reconnect).
 | `POLL_INTERVAL` | `300` | Seconds between polls when IDLE is unavailable |
 | `STUCK_TIMEOUT_MIN` | `30` | Minutes before a crashed `pending` row is reclaimed |
 | `MAX_EMAIL_RETRIES` | `3` | Retry attempts (exponential backoff) before permanent failure |
+| `GRAB_FAMILY_CARDS` | — | Comma-separated last 4 digits of the family cards; empty turns the GrabFood split off |
+| `GRAB_ACCOUNT_OWNERS` | — | `alice@example.com=Alice,bob@example.com=Bob` — Grab account address to profile name |
+
+### GrabFood: family vs personal orders
+
+With `GRAB_FAMILY_CARDS` set, a GrabFood order paid with one of those cards is imported as usual.
+Any other food order (other card, cash, wallet, group order, no card shown) always lands in the
+Review Inbox, even if a rule says auto-approve, with the Grab account owner as spender. The owner
+is read from the `To` header, then `X-Forwarded-For` / `Delivered-To`, then `From`; if it is
+unknown the spender is left empty. Rides, tips and Express are not affected. Both variables are
+read from the environment only, not from Settings.
 
 Set up a Gmail filter that forwards bank/payment notification emails to the watched mailbox
 (or watches the inbox directly), and create an [App Password](https://myaccount.google.com/apppasswords)
