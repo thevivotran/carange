@@ -170,7 +170,7 @@
                 title="Edit" aria-label="Edit savings bundle" style="color: var(--accent-text)">
           <i class="fas fa-edit"></i>
         </button>
-        <button onclick="deleteSavingsBundle({{ bundle.id }}, '{{ bundle.name | e }}', {{ bundle.linked_transaction_count }})"
+        <button data-name="{{ bundle.name }}" onclick="deleteSavingsBundle({{ bundle.id }}, this.dataset.name, {{ bundle.linked_transaction_count }})"
                 class="px-3 py-2 hover:bg-danger-subtle rounded-lg transition"
                 title="Delete" aria-label="Delete savings bundle" style="color: var(--danger-text)">
           <i class="fas fa-trash"></i>

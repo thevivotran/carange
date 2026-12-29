@@ -89,7 +89,7 @@
 
       <!-- Actions -->
       <div class="flex gap-2 pt-3 border-t">
-        <button onclick="openTimelineModal({{ project.id }}, '{{ project.name | e }}')"
+        <button data-name="{{ project.name }}" onclick="openTimelineModal({{ project.id }}, this.dataset.name)"
                 class="flex-1 bg-blue-50 text-blue-700 py-2 rounded-lg hover:bg-blue-100 transition text-sm">
           Payment timeline
         </button>

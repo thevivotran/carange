@@ -89,8 +89,28 @@ cycle; host/credential/folder changes trigger a clean reconnect).
 | `POLL_INTERVAL` | `300` | Seconds between polls when IDLE is unavailable |
 | `STUCK_TIMEOUT_MIN` | `30` | Minutes before a crashed `pending` row is reclaimed |
 | `MAX_EMAIL_RETRIES` | `3` | Retry attempts (exponential backoff) before permanent failure |
+| `MAIL_AUTHSERV_ID` | `mx.google.com` | Name your mail provider writes at the start of its `Authentication-Results` header |
+| `TRUSTED_FORWARDERS` | — | Comma-separated addresses that forward bank mail by hand, e.g. `parent@example.com` |
 | `GRAB_FAMILY_CARDS` | — | Comma-separated last 4 digits of the family cards; empty turns the GrabFood split off |
 | `GRAB_ACCOUNT_OWNERS` | — | `alice@example.com=Alice,bob@example.com=Bob` — Grab account address to profile name |
+
+The app password belongs to one account. `IMAP_PASSWORD` is used only while the host and user are
+the ones in `IMAP_HOST` and `IMAP_USER`, and a password saved in Settings is removed when either
+changes there.
+
+### Which mail skips review
+
+Anyone can send mail to an inbox, so a message is auto-approved only when both are true:
+
+- the topmost `Authentication-Results` header is from `MAIL_AUTHSERV_ID` and reports `dmarc=pass`
+  for the domain in `From`;
+- the `From` address is at a known provider (`timo.vn`, `grab.com`, `shopee.vn`, `payoo.com.vn`,
+  `vnpay.vn`, `vnpayapp.vn`, `vietcombank.com.vn`, `uobgroup.com`, `uob.com.vn`, or a subdomain),
+  or is listed in `TRUSTED_FORWARDERS`.
+
+Everything else is still imported, but lands in the Review Inbox even if a rule says auto-approve.
+If you forward receipts by hand ("Fwd:") from your own address, add it to `TRUSTED_FORWARDERS`.
+Both variables are read from the environment only, not from Settings.
 
 ### GrabFood: family vs personal orders
 

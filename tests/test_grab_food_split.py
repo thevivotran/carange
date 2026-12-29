@@ -76,6 +76,7 @@ def _food_html(payment: str, restaurant: str = "Quán Ví Dụ", total: str = "2
 
 def _raw(html: str, to=ALICE, sender=GRAB, extra: list[tuple[str, str]] | None = None) -> bytes:
     msg = MIMEMultipart("alternative")
+    msg["Authentication-Results"] = "mx.google.com; dmarc=pass (p=REJECT) header.from=grab.com"
     msg["From"] = sender
     if to is not None:
         msg["To"] = to

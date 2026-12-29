@@ -13,7 +13,7 @@ _TXN_RE = re.compile(
 )
 
 # Matches: "Transaction Description: 7Eleven MXN 517557."
-_DESC_RE = re.compile(r"Transaction Description:\s*(.+?)\.?\s*$", re.IGNORECASE | re.MULTILINE)
+_DESC_RE = re.compile(r"Transaction Description:\s*([^\n]+)", re.IGNORECASE)
 
 
 def _parse_date(date_str: str) -> date:
@@ -45,7 +45,7 @@ class TimoParser(BaseEmailParser):
         tx_type = "expense" if direction == "debited" else "income"
 
         desc_m = _DESC_RE.search(body_text)
-        description = desc_m.group(1).strip() if desc_m else subject
+        description = desc_m.group(1).rstrip().removesuffix(".").strip() if desc_m else subject
 
         return [
             ParsedEmailTransaction(

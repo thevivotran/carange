@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import imaplib
 import os
+import ssl
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.orm import Session
@@ -21,7 +22,7 @@ from app.models.database import (
     NotificationEvent,
     NotificationEventStatus,
 )
-from app.services.settings_service import get_setting
+from app.services.settings_service import get_imap_credentials, get_setting
 
 STALE_AFTER = timedelta(hours=24)
 # Work left waiting this long means the worker isn't running (or can't keep up).
@@ -86,7 +87,8 @@ def get_integration_health(db: Session, now: datetime | None = None) -> list[dic
     now = now or datetime.now(timezone.utc)
 
     # Email: the email worker logs every message it processes.
-    email_configured = bool(_setting(db, "imap_user", "IMAP_USER") and _setting(db, "imap_password", "IMAP_PASSWORD"))
+    _, imap_user, imap_password = get_imap_credentials(db)
+    email_configured = bool(imap_user and imap_password)
     email_ok = (
         db.query(EmailIngestLog).filter(EmailIngestLog.status == "done").order_by(EmailIngestLog.id.desc()).first()
     )
@@ -145,14 +147,13 @@ def any_integration_failing(db: Session) -> bool:
 
 def check_imap_login(db: Session) -> tuple[bool, str]:
     """Log in to the saved IMAP account and select the folder. Never returns the password."""
-    host = _setting(db, "imap_host", "IMAP_HOST", "imap.gmail.com")
-    user = _setting(db, "imap_user", "IMAP_USER")
-    password = _setting(db, "imap_password", "IMAP_PASSWORD")
+    host, user, password = get_imap_credentials(db)
     folder = _setting(db, "imap_folder", "IMAP_FOLDER", "INBOX")
     if not user or not password:
         return False, "Add the email address and app password first"
     try:
-        conn = imaplib.IMAP4_SSL(host, timeout=IMAP_TIMEOUT_SECONDS)
+        # imaplib's default context verifies neither the certificate nor the host name.
+        conn = imaplib.IMAP4_SSL(host, ssl_context=ssl.create_default_context(), timeout=IMAP_TIMEOUT_SECONDS)
         try:
             conn.login(user, password)
             status, _ = conn.select(folder, readonly=True)

@@ -114,7 +114,7 @@
           </span>
           <button class="text-muted hover:text-expense transition"
                   title="Remove from budget"
-                  onclick="removeCategory({{ r.category_id }}, '{{ r.category_name | e }}')">
+                  data-name="{{ r.category_name }}" onclick="removeCategory({{ r.category_id }}, this.dataset.name)">
             <i class="fas fa-trash-alt text-xs"></i>
           </button>
         </div>

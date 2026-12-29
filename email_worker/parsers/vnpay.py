@@ -29,7 +29,7 @@ _IDENTIFY_RE = re.compile(r"BIÊN LAI THANH TOÁN|vnpayapp\.vn", re.IGNORECASE)
 
 # "Payment amount\n183.000 VND"  — always the last/total amount after fees
 _AMOUNT_RE = re.compile(
-    r"(?:Số tiền thanh toán|Payment amount)[^\n]*\n\s*([0-9][0-9.]*)\s*VND",
+    r"(?:Số tiền thanh toán|Payment amount)[^\n]{0,200}\n\s*([0-9][0-9.]*)\s*VND",
     re.IGNORECASE,
 )
 
@@ -38,7 +38,7 @@ _DATE_RE = re.compile(r"(\d{2})/(\d{2})/(\d{4})")
 
 # "Tóm tắt giao dịch:\nTransaction summary\n<value>"
 _DESC_RE = re.compile(
-    r"Tóm tắt giao dịch[^\n]*\n[^\n]*\n([^\n]+)",
+    r"Tóm tắt giao dịch[^\n]{0,200}\n[^\n]{0,200}\n([^\n]+)",
     re.IGNORECASE,
 )
 

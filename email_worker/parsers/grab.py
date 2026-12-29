@@ -49,7 +49,7 @@ _EN_MONTHS = {
 # Accepted: PERSONAL, Cá nhân, FAMILY, Gia đình
 # Tip receipts label the account "Tag" instead of "Profile"/"Hồ sơ".
 _PERSONAL_RE = re.compile(
-    r"(?:Profile|Hồ\s*sơ|Tag)\s*\n\s*(?:PERSONAL|CÁ\s*NHÂN|Cá\s*nhân|FAMILY|GIA\s*ĐÌNH|Gia\s*đình)",
+    r"(?:Profile|Hồ\s*sơ|Tag)[^\S\n]*\n\s*(?:PERSONAL|CÁ\s*NHÂN|Cá\s*nhân|FAMILY|GIA\s*ĐÌNH|Gia\s*đình)",
     re.IGNORECASE,
 )
 
@@ -73,12 +73,12 @@ _SERVICE_TYPE_RE = re.compile(
 _FOOD_AMT_PAY = re.compile(r"BẠN\s+TRẢ\s+([0-9][0-9,.]*)\s*(?:₫|đ|VND|VNĐ)", re.IGNORECASE)
 # Food fallback: "Tổng cộng\n218200₫"
 _FOOD_AMT_TOTAL = re.compile(
-    r"Tổng cộng\s*\n\s*([0-9][0-9,.]*)\s*(?:₫|đ|VND|VNĐ)",
+    r"Tổng cộng[^\S\n]*\n\s*([0-9][0-9,.]*)\s*(?:₫|đ|VND|VNĐ)",
     re.IGNORECASE | re.MULTILINE,
 )
 # Transport EN: "Total Paid\nVND 70.000" (older) or "Total Paid\n89.000 ₫" (current) or inline "VND 70.000"
 _TRANSPORT_AMT_EN = re.compile(
-    r"Total Paid\s*\n\s*(?:VND\s+)?([0-9][0-9.,]*)\s*(?:₫|đ|VND|VNĐ)?|VND\s+([0-9][0-9.]*)",
+    r"Total Paid[^\S\n]*\n\s*(?:VND\s+)?([0-9][0-9.,]*)\s*(?:₫|đ|VND|VNĐ)?|VND\s+([0-9][0-9.]*)",
     re.IGNORECASE,
 )
 # Transport VN: "Tổng đã thanh toán VND 69.000" (older) or "Tổng đã thanh toán\n61.000 ₫" (current)
@@ -90,7 +90,7 @@ _TRANSPORT_AMT_VN = re.compile(
 _TIP_AMT_RE = re.compile(r"Tổng cộng\s+VND\s+([0-9][0-9.,]*)", re.IGNORECASE)
 # Express: "Tổng cộng\n₫ 119000" — currency precedes the amount, no thousands separator
 _EXPRESS_AMT_RE = re.compile(
-    r"Tổng cộng\s*\n\s*(?:₫|đ|VND|VNĐ)\s*([0-9][0-9.,]*)",
+    r"Tổng cộng[^\S\n]*\n\s*(?:₫|đ|VND|VNĐ)\s*([0-9][0-9.,]*)",
     re.IGNORECASE,
 )
 

@@ -367,7 +367,32 @@ def _check_unknown_color_token(text: str, path: Path) -> list[str]:
     return violations
 
 
+# Attributes whose value the browser or Alpine runs as script.
+_SCRIPT_ATTR = re.compile(
+    r"""(?<![\w-])(on[a-z]+|x-on:[\w.:-]+|@[\w.:-]+|x-data|x-init|hx-on[\w.:-]*)\s*=\s*("[^"]*"|'[^']*')"""
+)
+# Values that cannot carry script: ids, counts, quantities, dates.
+_INERT_EXPR = re.compile(r"[\w.]*(?:\.id|_id|_count|_date|\.quantity)|[\w.]+\s*\|\s*(?:length|int)")
+
+
+def _check_script_interpolation(text: str, path: Path) -> list[str]:
+    """HTML escaping is undone before an attribute is run as script, so a stored name placed
+    there can execute. Put it in data-* and read this.dataset, or use | tojson in a
+    single-quoted attribute."""
+    violations = []
+    for m in _SCRIPT_ATTR.finditer(text):
+        attr, value = m.group(1), m.group(2)
+        for expr in re.findall(r"\{\{-?(.*?)-?\}\}", value, re.DOTALL):
+            expr = expr.strip()
+            if _INERT_EXPR.fullmatch(expr) or (value.startswith("'") and re.search(r"\|\s*tojson$", expr)):
+                continue
+            lineno = text.count("\n", 0, m.start()) + 1
+            violations.append(f"{path}:{lineno}: [script-interpolation] {{{{ {expr} }}}} inside {attr}= — use data-*")
+    return violations
+
+
 _FILE_RULES = [
+    _check_script_interpolation,
     _check_clickable_div,
     _check_primary_action_brand,
     _check_label_association,
@@ -682,6 +707,43 @@ def test_img_with_empty_alt_passes():
     """alt="" is valid for decorative images."""
     line = '<img src="/static/decoration.png" alt="" class="w-full">'
     assert lint_line(line, Path("t.html"), 1) == []
+
+
+# ── script-interpolation ──────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        """<button onclick="removeIt({{ c.id }}, '{{ c.name | e }}')">x</button>""",
+        """<form onsubmit="return confirm('Delete {{ u.name }}?');">""",
+        """<button onclick="go()"\n  onfocus="f('{{ (s.employer or 'none') | e }}')">x</button>""",
+        """<button @click="pick('{{ t.name }}')">x</button>""",
+        """<div x-data="{ name: '{{ b.name }}' }">""",
+        """<button onclick="f({{ c.name | tojson }})">x</button>""",
+        """<button onclick='f("{{ c.name }}")'>x</button>""",
+    ],
+)
+def test_stored_string_in_script_attribute_flagged(html):
+    assert _check_script_interpolation(html, Path("x.html"))
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        """<button data-name="{{ c.name }}" onclick="f({{ c.id }}, this.dataset.name)">x</button>""",
+        """<button onclick="f({{ r.category_id }}, {{ c.transaction_count }}, {{ rows | length }})">x</button>""",
+        """<button onclick='f({{ c.name | tojson }})'>x</button>""",
+        """<button aria-label="Delete {{ c.name }}" title="{{ c.name }}">x</button>""",
+    ],
+)
+def test_safe_script_attribute_passes(html):
+    assert not _check_script_interpolation(html, Path("x.html"))
+
+
+def test_planted_handler_fails_the_directory_lint(tmp_path):
+    (tmp_path / "planted.html").write_text("""<button onclick="f('{{ c.name }}')">Go</button>""", encoding="utf-8")
+    assert any("script-interpolation" in v for v in lint_dir(tmp_path))
 
 
 # ── integration: actual template directory must be clean ──────────────────────

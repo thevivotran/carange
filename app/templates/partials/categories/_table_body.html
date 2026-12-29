@@ -87,13 +87,13 @@ fas fa-sort text-muted group-hover:text-primary text-xs
                 <i class="fas fa-{{ 'eye-slash' if cat.is_active else 'eye' }} text-sm"></i>
             </button>
             {% if cat.transaction_count > 0 %}
-            <button onclick="openMergeModal({{ cat.id }}, '{{ cat.name | e }}', '{{ cat.type }}', {{ cat.transaction_count }})"
+            <button data-name="{{ cat.name }}" data-type="{{ cat.type }}" onclick="openMergeModal({{ cat.id }}, this.dataset.name, this.dataset.type, {{ cat.transaction_count }})"
                     class="p-2 text-text-muted hover:text-danger hover:bg-red-50 rounded-lg transition"
                     title="Delete" aria-label="Delete {{ cat.name | e }}">
                 <i class="fas fa-trash text-sm"></i>
             </button>
             {% else %}
-            <button onclick="deleteCategoryDirect({{ cat.id }}, '{{ cat.name | e }}')"
+            <button data-name="{{ cat.name }}" onclick="deleteCategoryDirect({{ cat.id }}, this.dataset.name)"
                     class="p-2 text-text-muted hover:text-danger hover:bg-red-50 rounded-lg transition"
                     title="Delete" aria-label="Delete {{ cat.name | e }}">
                 <i class="fas fa-trash text-sm"></i>
@@ -147,12 +147,12 @@ fas fa-sort text-muted group-hover:text-primary text-xs
                 <i class="fas fa-{{ 'eye-slash' if cat.is_active else 'eye' }} text-sm"></i>
             </button>
             {% if cat.transaction_count > 0 %}
-            <button onclick="openMergeModal({{ cat.id }}, '{{ cat.name | e }}', '{{ cat.type }}', {{ cat.transaction_count }})"
+            <button data-name="{{ cat.name }}" data-type="{{ cat.type }}" onclick="openMergeModal({{ cat.id }}, this.dataset.name, this.dataset.type, {{ cat.transaction_count }})"
                     class="w-10 h-10 flex items-center justify-center text-text-muted hover:text-danger hover:bg-red-50 rounded-lg transition" title="Delete" aria-label="Delete {{ cat.name | e }}">
                 <i class="fas fa-trash text-sm"></i>
             </button>
             {% else %}
-            <button onclick="deleteCategoryDirect({{ cat.id }}, '{{ cat.name | e }}')"
+            <button data-name="{{ cat.name }}" onclick="deleteCategoryDirect({{ cat.id }}, this.dataset.name)"
                     class="w-10 h-10 flex items-center justify-center text-text-muted hover:text-danger hover:bg-red-50 rounded-lg transition" title="Delete" aria-label="Delete {{ cat.name | e }}">
                 <i class="fas fa-trash text-sm"></i>
             </button>

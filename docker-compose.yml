@@ -50,6 +50,9 @@ services:
   #     - IMAP_HOST=imap.gmail.com
   #     - IMAP_USER=
   #     - IMAP_PASSWORD=   # Gmail App Password (requires 2FA enabled)
+  #     # Only authenticated mail from a known provider or a listed forwarder skips review.
+  #     - MAIL_AUTHSERV_ID=mx.google.com   # as written in your provider's Authentication-Results
+  #     - TRUSTED_FORWARDERS=              # e.g. parent@example.com (hand-forwarded receipts)
   #     - GRAB_FAMILY_CARDS=     # optional, e.g. 1234 (see email_worker/README.md)
   #     - GRAB_ACCOUNT_OWNERS=   # e.g. alice@example.com=Alice,bob@example.com=Bob
   #   depends_on:
