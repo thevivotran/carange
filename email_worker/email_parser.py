@@ -31,10 +31,16 @@ _PARSERS: list[BaseEmailParser] = [
     TimoParser(),
 ]
 
-_EMAIL_RE = re.compile(r"[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}")
+# Every pattern below runs on sender-controlled text of any length, so none may
+# retry the same long run from many starting points.
+
+# Real receipts are a few thousand characters; this bounds anything done to a body,
+# including Unicode normalisation, which is quadratic on long runs of accent marks.
+_MAX_BODY_CHARS = 50_000
+
 _WROTE_RE = re.compile(r"<([a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,})>\s+wrote:", re.IGNORECASE)
 _FROM_HDR_RE = re.compile(
-    r"^From:\s+.*?<([a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,})>",
+    r"^From:(?>\s+).*?<([a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,})>",
     re.MULTILINE | re.IGNORECASE,
 )
 _QUOTE_RE = re.compile(r"^(>\s*)+", re.MULTILINE)
@@ -45,7 +51,7 @@ _QUOTE_RE = re.compile(r"^(>\s*)+", re.MULTILINE)
 _MARKUP_SOUP_RE = re.compile(
     r"<!doctype\s+html|<html[\s>]|<body[\s>]|<table[\s>]|<tbody[\s>]|<tr[\s>]|"
     r"<td[\s>]|<div[\s>]|<style[\s>]|<span[\s>]|"
-    r"[.#]?[\w-]+\s*\{[^{}]*:[^{}]*\}|"
+    r"[.#]?(?<![\w-])[\w-]+\s*\{[^{}:]*:[^{}]*\}|"
     r"@media\b|@font-face\b",
     re.IGNORECASE,
 )
@@ -118,7 +124,7 @@ def extract_email_parts(raw_message: bytes) -> tuple[str, str, str, str, str]:
     if not body_text and body_html:
         body_text = _html_to_text(body_html)
 
-    return message_id, sender, subject, body_text, body_html
+    return message_id, sender, subject, body_text[:_MAX_BODY_CHARS], body_html
 
 
 def route_and_parse(

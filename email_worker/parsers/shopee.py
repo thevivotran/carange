@@ -40,13 +40,13 @@ class ShopeeParser(BaseEmailParser):
 
     # "1. Item name (possibly multi-line)\nMẫu mã:" or "\nSố lượng:" — plain-text format
     ITEM_PATTERN = re.compile(
-        r"^\s*1\.\s+(.+?)(?=\n(?:Mẫu mã|Số lượng|Giá)\s*:)",
+        r"^[^\S\n]*1\.\s+(.{1,500}?)(?=\n(?:Mẫu mã|Số lượng|Giá)\s*:)",
         re.MULTILINE | re.DOTALL | re.IGNORECASE,
     )
     # Item name on the line before "Phân loại hàng:" / "Mẫu mã:" / "Màu sắc:"
     # Handles BeautifulSoup-stripped HTML where the "1." prefix is lost
     ITEM_BEFORE_VARIANT = re.compile(
-        r"([^\n]{10,100})\n[\n\s]*(?:Phân loại hàng|Mẫu mã|Màu sắc)\s*:",
+        r"([^\n]{9,99}\S)[^\S\n]*\n\s*(?:Phân loại hàng|Mẫu mã|Màu sắc)\s*:",
         re.IGNORECASE,
     )
 
