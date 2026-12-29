@@ -27,6 +27,7 @@ Optional:
 
 import email
 import email.utils
+import hashlib
 import logging
 import os
 import time
@@ -35,6 +36,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from imapclient import IMAPClient, SEEN
+from sqlalchemy.exc import InterfaceError, OperationalError
 
 from app.models.database import EmailIngestLog, ImapFolderState, SessionLocal
 from app.services.settings_service import get_imap_credentials, get_setting, set_setting
@@ -61,6 +63,8 @@ RECONNECT_BACKOFF_BASE = 15
 RECONNECT_BACKOFF_MAX = 1800
 
 LIVENESS_FILE = "/tmp/worker_alive"
+
+_MESSAGE_ID_CHARS = EmailIngestLog.message_id.type.length
 
 
 def _load_config() -> None:
@@ -114,11 +118,20 @@ def _decompress(blob: bytes) -> bytes:
 
 
 def _header_message_id(fetch_item: dict) -> str:
-    """Extract Message-ID from a BODY.PEEK[HEADER.FIELDS …] fetch response."""
+    """Extract Message-ID from a BODY.PEEK[HEADER.FIELDS …] fetch response.
+
+    An ID the database cannot hold as sent (too long, non-ASCII, NUL) is replaced
+    by a digest of the header, which is the same on every poll. Ordinary IDs are
+    returned unchanged, so mail already imported is still recognised.
+    """
     for key, value in fetch_item.items():
         if isinstance(key, bytes) and b"HEADER.FIELDS" in key and isinstance(value, bytes):
             hdr = email.message_from_bytes(value)
-            return (hdr.get("Message-ID") or hdr.get("Message-Id") or "").strip()
+            # str(): raw 8-bit bytes come back as a Header object, not a string.
+            message_id = str(hdr.get("Message-ID") or "").strip()
+            if len(message_id) <= _MESSAGE_ID_CHARS and message_id.isascii() and "\x00" not in message_id:
+                return message_id
+            return f"<sha256-{hashlib.sha256(value).hexdigest()}@carange.invalid>"
     return ""
 
 
@@ -133,7 +146,11 @@ def _body_from_fetch(fetch_item: dict) -> Optional[bytes]:
 def _parse_received_at(raw: bytes) -> Optional[datetime]:
     try:
         date_hdr = email.message_from_bytes(raw).get("Date")
-        return email.utils.parsedate_to_datetime(date_hdr) if date_hdr else None
+        if not date_hdr:
+            return None
+        parsed = email.utils.parsedate_to_datetime(date_hdr)
+        # PostgreSQL rejects offsets beyond ±15:59, which Python accepts.
+        return parsed.astimezone(timezone.utc) if parsed.tzinfo else parsed
     except Exception:
         return None
 
@@ -181,17 +198,48 @@ def _process_row(db, row: EmailIngestLog, raw: bytes) -> None:
         log.exception("Error processing email %s: %s", row.message_id, exc)
         retry_count = (row.retry_count or 0) + 1
         row.retry_count = retry_count
+        reason = str(exc).replace("\x00", "")  # PostgreSQL text cannot hold NUL
         if retry_count <= MAX_EMAIL_RETRIES:
             backoff_secs = (2 ** (retry_count - 1)) * 60
             row.status = "pending"
             row.retry_after = now + timedelta(seconds=backoff_secs)
-            row.error_message = f"Retry {retry_count}/{MAX_EMAIL_RETRIES}: {exc}"
+            row.error_message = f"Retry {retry_count}/{MAX_EMAIL_RETRIES}: {reason}"
             log.warning("Email %s → retry %d/%d in %ds", row.message_id, retry_count, MAX_EMAIL_RETRIES, backoff_secs)
         else:
             row.status = "failed"
-            row.error_message = f"Max retries exceeded. Last: {exc}"
+            row.error_message = f"Max retries exceeded. Last: {reason}"
             row.processed_at = now
         db.commit()
+
+
+def _is_environment_error(exc: Exception) -> bool:
+    """Database unreachable, busy or full: the same message will work later.
+    Class 54 (program limit exceeded) is about the data itself."""
+    if not isinstance(exc, (OperationalError, InterfaceError)):
+        return False
+    return not str(getattr(exc.orig, "pgcode", None) or "").startswith("54")
+
+
+def _set_aside(db, message_id: str, raw: bytes, exc: Exception) -> None:
+    """After an unexpected error, leave a failed row (with the raw copy when
+    possible) so the message can be seen and reprocessed. Never raises."""
+    db.rollback()
+    if _is_environment_error(exc):
+        raise exc
+    log.error("Could not ingest %s — moving on", message_id, exc_info=exc)
+    try:
+        row = db.query(EmailIngestLog).filter(EmailIngestLog.message_id == message_id).first()
+        if row is None:
+            blob = _compress(raw)
+            row = EmailIngestLog(message_id=message_id, raw_email=blob, raw_size=len(blob))
+            db.add(row)
+        row.status = "failed"
+        row.error_message = f"Could not ingest: {type(exc).__name__}"
+        row.processed_at = datetime.now(timezone.utc)
+        db.commit()
+    except Exception:
+        db.rollback()
+        log.exception("Could not record the failure for %s", message_id)
 
 
 # ── Folder cursor ─────────────────────────────────────────────────────────────
@@ -248,10 +296,13 @@ def _sync_new_messages(client: IMAPClient, db, uidvalidity: int) -> int:
             if raw is None:
                 log.warning("UID %d: empty fetch response — skipping (cursor still advances)", uid)
             else:
-                row = _create_log_row(db, message_id, raw)
-                log.info("Processing email: %s / %s", row.sender, row.subject)
-                _process_row(db, row, raw)
-                processed += 1
+                try:
+                    row = _create_log_row(db, message_id, raw)
+                    log.info("Processing email: %s / %s", row.sender, row.subject)
+                    _process_row(db, row, raw)
+                    processed += 1
+                except Exception as exc:
+                    _set_aside(db, message_id, raw, exc)
 
         # Cursor advances regardless of outcome — retries replay from the DB copy
         state.last_uid = uid
@@ -320,9 +371,13 @@ def _process_due_retries(db, limit: int = 10) -> int:
             row.processed_at = now
             db.commit()
             continue
-        log.info("Retrying email %s (attempt %d)", row.message_id, (row.retry_count or 0) + 1)
-        _process_row(db, row, _decompress(blob))
-        count += 1
+        message_id, raw = row.message_id, _decompress(blob)
+        log.info("Retrying email %s (attempt %d)", message_id, (row.retry_count or 0) + 1)
+        try:
+            _process_row(db, row, raw)
+            count += 1
+        except Exception as exc:
+            _set_aside(db, message_id, raw, exc)
         _touch_liveness()
     return count
 

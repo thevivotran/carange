@@ -85,7 +85,7 @@ def extract_email_parts(raw_message: bytes) -> tuple[str, str, str, str, str]:
     """
     msg: Message = email.message_from_bytes(raw_message)
 
-    message_id = (msg.get("Message-ID") or msg.get("Message-Id") or "").strip()
+    message_id = str(msg.get("Message-ID") or "").strip()
     sender = decode_mime_header(msg.get("From"))
     subject = decode_mime_header(msg.get("Subject"))
 
