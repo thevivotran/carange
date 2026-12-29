@@ -37,7 +37,7 @@ from typing import Optional
 from imapclient import IMAPClient, SEEN
 
 from app.models.database import EmailIngestLog, ImapFolderState, SessionLocal
-from app.services.settings_service import get_setting, set_setting
+from app.services.settings_service import get_imap_credentials, get_setting, set_setting
 from email_worker.email_parser import decode_mime_header
 
 log = logging.getLogger("email_worker")
@@ -68,9 +68,7 @@ def _load_config() -> None:
     global IMAP_HOST, IMAP_USER, IMAP_PASSWORD, IMAP_FOLDER, POLL_INTERVAL, STUCK_TIMEOUT_MIN, MAX_EMAIL_RETRIES
     try:
         with SessionLocal() as db:
-            IMAP_HOST = get_setting(db, "imap_host") or os.getenv("IMAP_HOST", "imap.gmail.com")
-            IMAP_USER = get_setting(db, "imap_user") or os.getenv("IMAP_USER", "")
-            IMAP_PASSWORD = get_setting(db, "imap_password") or os.getenv("IMAP_PASSWORD", "")
+            IMAP_HOST, IMAP_USER, IMAP_PASSWORD = get_imap_credentials(db)
             IMAP_FOLDER = get_setting(db, "imap_folder") or os.getenv("IMAP_FOLDER", "INBOX")
             interval_str = get_setting(db, "email_poll_interval") or os.getenv("POLL_INTERVAL", "300")
             POLL_INTERVAL = int(interval_str)

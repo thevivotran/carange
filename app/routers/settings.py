@@ -41,7 +41,13 @@ from app.services.sample_data_service import (
     load_sample_data,
     remove_sample_data,
 )
-from app.services.settings_service import get_settings_bulk, set_setting
+from app.services.settings_service import (
+    get_imap_credentials,
+    get_setting,
+    get_settings_bulk,
+    same_imap_account,
+    set_setting,
+)
 from app.services.vi_collation import vi_sort_key
 
 router = APIRouter()
@@ -116,7 +122,6 @@ def _get_all_settings(db: Session, user_id: int) -> dict:
         {
             "imap_host": os.getenv("IMAP_HOST", "imap.gmail.com"),
             "imap_user": os.getenv("IMAP_USER", ""),
-            "imap_password": os.getenv("IMAP_PASSWORD", ""),
             "imap_folder": os.getenv("IMAP_FOLDER", "INBOX"),
             "email_poll_interval": os.getenv("POLL_INTERVAL", "300"),
         },
@@ -165,7 +170,7 @@ def _get_all_settings(db: Session, user_id: int) -> dict:
         **_layout_context(db, user_id),
         "sample_data_loaded": has_sample_data(db),
         # masks: show placeholder bullet if a secret is already set
-        "imap_password_set": bool(email["imap_password"]),
+        "imap_password_set": bool(get_imap_credentials(db)[2]),
         "telegram_bot_token_set": bool(telegram["telegram_bot_token"]),
     }
 
@@ -366,13 +371,32 @@ def remove_sample_data_route(request: Request, db: Session = Depends(get_db)):
 async def save_email(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     keys = ("imap_host", "imap_user", "imap_folder", "email_poll_interval")
-    for key in keys:
-        if key in form:
-            set_setting(db, key, str(form[key]).strip())
-    # only overwrite password if user typed something new
+    values = {key: str(form[key]).strip() for key in keys if key in form}
     new_pw = str(form.get("imap_password", "")).strip()
+
+    host, user, old_pw = get_imap_credentials(db)
+    new_account = (
+        values.get("imap_host", host) or os.getenv("IMAP_HOST") or "imap.gmail.com",
+        values.get("imap_user", user) or os.getenv("IMAP_USER", ""),
+    )
+    account_changed = not same_imap_account((host, user), new_account)
+    # Removed before the new host/user is written, so the two are never paired.
+    if account_changed and get_setting(db, "imap_password"):
+        set_setting(db, "imap_password", "")
+
+    for key, value in values.items():
+        set_setting(db, key, value)
     if new_pw:
         set_setting(db, "imap_password", new_pw)
+
+    if account_changed and old_pw and not get_imap_credentials(db)[2]:
+        return render_fragment(
+            request,
+            "settings/_saved.html",
+            {},
+            toast="Email settings saved. The mail account changed, so enter the app password again.",
+            toast_type="error",
+        )
     return render_fragment(request, "settings/_saved.html", {}, toast="Email settings saved")
 
 
