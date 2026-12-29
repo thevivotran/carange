@@ -1,8 +1,9 @@
-"""Vietcombank email parser: transfer receipts and balance-change alerts.
+"""Vietcombank email parser: transfer receipts, card notifications and balance alerts.
 
 Transfer receipts ("Biên lai chuyển tiền qua tài khoản") are bilingual tables;
 as text, each field reads "<label vi> <label en> <value>", usually on separate
-lines. The same sender also mails consent notices and [QC]/[TB] mail, which
+lines. Card notifications ("Vietcombank card transaction notification") use the
+same layout. The same sender also mails consent notices and [QC]/[TB] mail, which
 must not be claimed. A claimed receipt that cannot be read yields nothing, so
 the processor marks it failed for manual entry.
 """
@@ -18,6 +19,10 @@ from email_worker.parsers.base import BaseEmailParser, ParsedEmailTransaction
 # 0.8 bulk-confirm cut-off: a transfer may be between the family's own accounts,
 # so each one needs a look.
 _CONFIDENCE = 0.75
+
+# Card mail of 0 VND (a hold, e.g. a metro gate) or 1 VND (linking the card to an
+# app) is not spending; the real charge arrives in its own mail.
+_CARD_CHECK_MAX = 1
 
 # Between a label and what follows: newlines, ":", "/", or the "*" that Gmail's
 # plain-text rendering puts around bold text.
@@ -51,6 +56,23 @@ class VCBParser(BaseEmailParser):
         re.IGNORECASE | re.DOTALL,
     )
 
+    # Card notification fields. A foreign-currency amount does not match, so that
+    # mail is left for manual entry instead of being stored as VND.
+    CARD_TITLE = re.compile(r"vietcombank\s+card\s+transaction\s+notification", re.IGNORECASE)
+    CARD_AMOUNT = re.compile(
+        _label("Số tiền", "Transaction Amount") + r"([0-9][0-9.,]*)\s*(?:VND|VNĐ|đ)", re.IGNORECASE
+    )
+    CARD_DATE = re.compile(
+        _label("Ngày, giờ giao dịch", r"Trans\. Date, Time") + r"(\d{2})[/-](\d{2})[/-](\d{4})", re.IGNORECASE
+    )
+    CARD_MERCHANT = re.compile(_label("Sử dụng tại", "At") + r"(.*?)(?=Số\s+tiền|$)", re.IGNORECASE | re.DOTALL)
+    CARD_STATUS = re.compile(
+        _label("Tình trạng giao dịch", "Status of Transaction")
+        + r"(?:(?P<ok>thành\s+công)|(?P<declined>không\s+thành\s+công|thất\s+bại))",
+        re.IGNORECASE,
+    )
+    DEBIT_ACCOUNT = re.compile(_label("Tài khoản trích nợ", "Debit Account"), re.IGNORECASE)
+
     # Balance-change alerts
     AMOUNT_DEBIT = re.compile(r"(?:số tiền|amount|chi|ghi nợ)[:\s]+([0-9.,]+)\s*(?:VND|đ|VNĐ)", re.IGNORECASE)
     AMOUNT_CREDIT = re.compile(r"(?:ghi có|nhận)[:\s]+([0-9.,]+)\s*(?:VND|đ|VNĐ)", re.IGNORECASE)
@@ -62,6 +84,8 @@ class VCBParser(BaseEmailParser):
         subject = self.REPLY_PREFIX.sub("", subject)
         if self.BULK_SUBJECT.search(subject):
             return False
+        if self._is_card(subject, body_text):
+            return not self._is_card_without_spending(body_text)
         from_vcb = bool(self.SENDER_PATTERN.search(sender))
         if self._is_receipt(subject, body_text):
             # A manual forward may not reveal the original sender; the body still names the bank.
@@ -78,10 +102,37 @@ class VCBParser(BaseEmailParser):
         if self._is_receipt(subject, body_text):
             # No fallback to the alert patterns: they could pick up a fee line.
             return self._parse_receipt(body_text)
+        if self._is_card(subject, body_text):
+            return self._parse_card(body_text)
         return self._parse_alert(subject, body_text)
 
     def _is_receipt(self, subject: str, body_text: str) -> bool:
         return bool(self.RECEIPT_TITLE.search(subject) or self.RECEIPT_TITLE.search(body_text))
+
+    def _is_card(self, subject: str, body_text: str) -> bool:
+        return bool(self.CARD_TITLE.search(subject) or self.CARD_TITLE.search(body_text))
+
+    def _card_amount(self, text: str) -> Optional[float]:
+        m = self.CARD_AMOUNT.search(text)
+        return self._clean_amount(m.group(1)) if m else None
+
+    def _is_card_without_spending(self, text: str) -> bool:
+        status = self.CARD_STATUS.search(text)
+        if status and status.group("declined"):
+            return True
+        amount = self._card_amount(text)
+        return amount is not None and amount <= _CARD_CHECK_MAX
+
+    def _parse_card(self, text: str) -> list[ParsedEmailTransaction]:
+        status = self.CARD_STATUS.search(text)
+        amount = self._card_amount(text)
+        tx_date = self._to_date(self.CARD_DATE.search(text))
+        if not (status and status.group("ok")) or not amount or not tx_date:
+            return []
+        merchant = self._field(self.CARD_MERCHANT, text) or "Vietcombank – thanh toán thẻ"
+        tx = self._transaction(tx_date, amount, "expense", merchant)
+        tx.payment_method = "debit_card" if self.DEBIT_ACCOUNT.search(text) else "credit_card"
+        return [tx]
 
     def _parse_receipt(self, text: str) -> list[ParsedEmailTransaction]:
         amount_m = self.AMOUNT.search(text)

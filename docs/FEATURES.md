@@ -103,7 +103,7 @@ instructions, see the [main README](../README.md).
 ## Email Ingestion
 
 - IMAP polling worker processes forwarded bank notification emails
-- Parsers: **VCB** (Vietcombank), **UOB** card alerts, **Payoo**, **VNPay**, **Shopee**,
+- Parsers: **VCB** (Vietcombank transfers and card payments), **UOB** card alerts, **Payoo**, **VNPay**, **Shopee**,
   **Grab** (Bike/Car with pickup→dropoff route in the description, Food, Express),
   **Timo** (debit/credit)
 - **Unreadable receipts** — an email a parser recognises but can't extract a transaction

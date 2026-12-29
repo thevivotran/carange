@@ -679,3 +679,75 @@ def test_vcb_balance_alert(body, tx_type):
     assert [(r.tx_type, r.amount, r.date, r.description) for r in results] == [
         (tx_type, 200_000, date(2026, 6, 5), "tien dien")
     ]
+
+
+# ── VCBParser: card notifications ─────────────────────────────────────────────
+
+_VCB_CARD_SUBJECT = "Thông báo giao dịch thẻ/ Vietcombank card transaction notification"
+_VCB_CARD_SENDER = "Vietcombank <info@info.vietcombank.com.vn>"
+
+
+def _vcb_card_rows(amount="22,000 VND", merchant="CUA HANG MAU HO CHI MINH VN", status="Thành công", when=None):
+    return [
+        ("Thẻ", "Card", "Visa 400000...0000"),
+        ("Sử dụng tại", "At", merchant),
+        ("Số tiền", "Transaction Amount", amount),
+        ("Ngày, giờ giao dịch", "Trans. Date, Time", when or "28-12-2026 10:53:32"),
+        ("Tài khoản trích nợ", "Debit Account", "0000000001"),
+        ("Tình trạng giao dịch", "Status of Transaction", status),
+    ]
+
+
+def _vcb_card_message(**kwargs) -> bytes:
+    cells = "".join(
+        f"<tr><td><b>{vi}</b><br>\n<i>{en}</i></td><td>\n{value}</td></tr>"
+        for vi, en, value in _vcb_card_rows(**kwargs)
+    )
+    html = f"<html><body><b>{_VCB_CARD_SUBJECT}</b><table>{cells}</table><b>Cám ơn Quý khách</b></body></html>"
+    return _vcb_message(subject=_VCB_CARD_SUBJECT, sender=_VCB_CARD_SENDER, html=html)
+
+
+def _vcb_card_forward(**kwargs) -> bytes:
+    lines = [
+        "---------- Forwarded message ---------",
+        f"From: {_VCB_CARD_SENDER}",
+        f"Subject: {_VCB_CARD_SUBJECT}",
+        "",
+        f"*{_VCB_CARD_SUBJECT}*",
+        "",
+    ]
+    for vi, en, value in _vcb_card_rows(**kwargs):
+        lines += [f"*{vi}*", f"*{en}* {value}"]
+    lines += ["", "*Cám ơn Quý khách đã sử dụng dịch vụ của Vietcombank!*"]
+    return _vcb_message(subject=f"Fwd: {_VCB_CARD_SUBJECT}", sender="me@example.com", plain="\r\n".join(lines))
+
+
+@pytest.mark.parametrize("build", [_vcb_card_message, _vcb_card_forward], ids=["direct", "forward"])
+class TestVCBCard:
+    def test_payment(self, build):
+        results, parser_name = _route(build())
+        assert parser_name == "VCBParser"
+        assert [(r.tx_type, r.amount, r.date, r.description, r.payment_method) for r in results] == [
+            ("expense", 22_000, date(2026, 12, 28), "CUA HANG MAU HO CHI MINH VN", "debit_card")
+        ]
+        assert results[0].confidence < 0.8
+
+    def test_merchant_keeps_inner_asterisk(self, build):
+        results, _ = _route(build(merchant="ZaloPay*CUAHANG 1234567890 VN"))
+        assert results[0].description == "ZaloPay*CUAHANG 1234567890 VN"
+
+    @pytest.mark.parametrize(
+        "fields",
+        [{"amount": "00 VND"}, {"amount": "01 VND"}, {"status": "Không thành công"}],
+        ids=["hold", "card-linking", "declined"],
+    )
+    def test_not_spending_is_ignored(self, build, fields):
+        assert _route(build(**fields)) == ([], "none")
+
+    @pytest.mark.parametrize(
+        "fields",
+        [{"amount": "10 USD"}, {"status": "Đang xử lý"}, {"when": "31-02-2026 10:00:00"}, {"amount": "-22,000 VND"}],
+        ids=["foreign-currency", "unknown-status", "bad-date", "negative"],
+    )
+    def test_unreadable_is_claimed_for_manual_entry(self, build, fields):
+        assert _route(build(**fields)) == ([], "VCBParser")

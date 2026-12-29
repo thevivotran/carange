@@ -8,7 +8,8 @@ from email_worker.parsers.base import BaseEmailParser, ParsedEmailTransaction
 
 class UOBParser(BaseEmailParser):
     SENDER_PATTERN = re.compile(r"uob|unialerts", re.IGNORECASE)
-    SUBJECT_PATTERN = re.compile(r"card transaction|thong bao giao dich the", re.IGNORECASE)
+    # Vietcombank's subject also says "card transaction"; VCBParser handles that mail.
+    SUBJECT_PATTERN = re.compile(r"(?<!vietcombank )card transaction|thong bao giao dich the", re.IGNORECASE)
 
     # English: "transaction of VND 1,076,400 on 30/05/2026"
     EN_AMOUNT = re.compile(r"transaction of VND\s+([0-9][0-9,.]*)\s+on\s+(\d{2}/\d{2}/\d{4})", re.IGNORECASE)
