@@ -48,7 +48,7 @@ transactions, and feeds them into Carange's review pipeline. Runs as a separate 
 
 | Parser | Source |
 |--------|--------|
-| `VCBParser` | Vietcombank |
+| `VCBParser` | Vietcombank transfer receipts, card notifications and balance alerts. 0–1 VND card checks and declined payments are ignored; foreign-currency payments are marked failed for manual entry |
 | `UOBParser` | UOB card alerts |
 | `PayooParser` | Payoo |
 | `VNPayParser` | VNPay |
