@@ -15,6 +15,7 @@ from app.models.database import EmailIngestLog
 from app.services.ingest_service import commit_ingest_batch
 from email_worker.email_parser import route_and_parse
 from email_worker.grab_split import to_ingest_items
+from email_worker.origin import is_trusted_origin
 
 log = logging.getLogger("email_worker.processor")
 
@@ -48,6 +49,10 @@ def process_email(log_row: EmailIngestLog, raw_message: bytes, db: Session) -> N
         return
 
     items = to_ingest_items(parsed, raw_message, db)
+    if not is_trusted_origin(raw_message):
+        log.info("Email %s: sender not verified — holding for review", log_row.message_id)
+        for item in items:
+            item.force_review = True
     committed = commit_ingest_batch(db, items, source_tag="email", email_ingest_log_id=log_row.id)
     _done(db, log_row, count=len(committed))
 
