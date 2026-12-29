@@ -132,9 +132,7 @@ def test_one_bad_retry_does_not_block_the_others(db_session, monkeypatch):
     due = datetime.now(timezone.utc) - timedelta(minutes=1)
     for message_id in ("<bad@example.com>", "<good@example.com>"):
         db_session.add(
-            EmailIngestLog(
-                message_id=message_id, status="pending", raw_email=blob, raw_size=len(blob), retry_after=due
-            )
+            EmailIngestLog(message_id=message_id, status="pending", raw_email=blob, raw_size=len(blob), retry_after=due)
         )
     db_session.commit()
     real = worker._process_row

@@ -20,7 +20,8 @@ PLAIN = ["Lunch", "a=b", "'quoted'", ""]
 
 def _exported(values: list[str]) -> list[str]:
     """Run the template's own csvTextCell in Node."""
-    function = re.search(r"function csvTextCell\(value\) \{.*?\n    \}", TEMPLATE.read_text(encoding="utf-8"), re.DOTALL)
+    page = TEMPLATE.read_text(encoding="utf-8")
+    function = re.search(r"function csvTextCell\(value\) \{.*?\n    \}", page, re.DOTALL)
     script = f"{function.group(0)}\nconsole.log(JSON.stringify({json.dumps(values)}.map(csvTextCell)))"
     return json.loads(subprocess.run(["node", "-e", script], capture_output=True, check=True, text=True).stdout)
 
@@ -37,9 +38,7 @@ def test_export_applies_it_to_text_columns_only():
     assert "t.type === 'income' ? t.amount : -t.amount" in page
 
 
-@pytest.mark.parametrize(
-    "stored", ["=1+1", "+84 900", "-5 off", "@SUM(A1)", "'=already quoted", "'quoted'", "Lunch"]
-)
+@pytest.mark.parametrize("stored", ["=1+1", "+84 900", "-5 off", "@SUM(A1)", "'=already quoted", "'quoted'", "Lunch"])
 def test_import_restores_the_original_text(db_session, stored):
     cell = "'" + stored if re.match(r"'*[=+\-@]", stored) else stored  # what the export writes
     out = io.StringIO()

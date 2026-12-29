@@ -48,8 +48,7 @@ def _raw(sender=TIMO, auth=None, extra_headers=(), body_prefix="") -> bytes:
         "Message-ID: <origin@example.com>",
     ]
     body = (
-        f"{body_prefix}Your account has been debited 150,000 VND on 09/06/2026.\r\n"
-        "Transaction Description: Lunch.\r\n"
+        f"{body_prefix}Your account has been debited 150,000 VND on 09/06/2026.\r\nTransaction Description: Lunch.\r\n"
     )
     return ("\r\n".join(headers) + "\r\n\r\n" + body).encode()
 
