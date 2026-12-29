@@ -130,7 +130,7 @@
                   class="flex-1 bg-accent-subtle text-accent-text py-2 rounded-lg hover:bg-accent-subtle-2 transition text-sm font-medium">
             <i class="fas fa-edit mr-1"></i>Edit
           </button>
-          <button onclick="deleteIncomeSource({{ source.id }}, '{{ (source.employer or 'this income source') | e }}')"
+          <button data-name="{{ source.employer or 'this income source' }}" onclick="deleteIncomeSource({{ source.id }}, this.dataset.name)"
                   class="px-3 py-2 text-danger hover:bg-danger-subtle rounded-lg transition"
                   title="Delete" aria-label="Delete income source">
             <i class="fas fa-trash"></i>

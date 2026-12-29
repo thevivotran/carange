@@ -65,7 +65,7 @@
                     class="text-text-muted hover:text-primary transition p-2 rounded-lg hover:bg-gray-100" title="Edit">
                 <i class="fas fa-edit"></i>
             </button>
-            <button onclick="deleteWithUndo(this.closest('tr'), '/api/templates/{{ t.id }}', _reloadTemplates, '{{ t.name | e }}')"
+            <button data-name="{{ t.name }}" onclick="deleteWithUndo(this.closest('tr'), '/api/templates/{{ t.id }}', _reloadTemplates, this.dataset.name)"
                     class="text-text-muted hover:text-expense transition p-2 rounded-lg hover:bg-red-50" title="Delete">
                 <i class="fas fa-trash"></i>
             </button>
@@ -121,7 +121,7 @@
                     class="text-text-muted hover:text-primary p-2 rounded-lg hover:bg-gray-100 transition" title="Edit">
                 <i class="fas fa-edit"></i>
             </button>
-            <button onclick="deleteWithUndo(this.closest('div.px-4.py-4'), '/api/templates/{{ t.id }}', _reloadTemplates, '{{ t.name | e }}')"
+            <button data-name="{{ t.name }}" onclick="deleteWithUndo(this.closest('div.px-4.py-4'), '/api/templates/{{ t.id }}', _reloadTemplates, this.dataset.name)"
                     class="text-text-muted hover:text-expense p-2 rounded-lg hover:bg-red-50 transition" title="Delete">
                 <i class="fas fa-trash"></i>
             </button>

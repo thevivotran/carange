@@ -89,7 +89,8 @@
                         </form>
                         {% if users | length > 1 %}
                         <form method="post" action="/profiles/{{ u.id }}/delete"
-                              onsubmit="return confirm('Delete the “{{ u.name }}” profile? Its dashboard and menu preferences will be removed. Financial data is shared and stays untouched.');">
+                              data-name="{{ u.name }}"
+                              onsubmit="return confirm('Delete the “' + this.dataset.name + '” profile? Its dashboard and menu preferences will be removed. Financial data is shared and stays untouched.');">
                             <button type="submit" title="Delete profile"
                                     class="p-2 text-text-muted hover:text-danger rounded-lg hover:bg-gray-100 transition">
                                 <i class="fas fa-trash-can text-sm"></i>
