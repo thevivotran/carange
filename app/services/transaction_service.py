@@ -6,6 +6,7 @@ import io
 import math
 import os
 import random
+import re
 import threading
 from datetime import date, datetime, timedelta, timezone
 
@@ -512,6 +513,13 @@ def parse_csv_vietnamese(content: bytes, db: Session) -> dict:
     return stats
 
 
+def _exported_text(value: str) -> str:
+    """Undo the quote the CSV export puts before a value a spreadsheet would run
+    as a formula (csvTextCell in transactions/list.html)."""
+    value = value.strip()
+    return value[1:] if re.match(r"'+[=+\-@\t\r]", value) else value
+
+
 def parse_csv_english(content: bytes, db: Session) -> dict:
     """Parse and import an English-format CSV. Returns stats dict."""
     try:
@@ -595,14 +603,14 @@ def parse_csv_english(content: bytes, db: Session) -> dict:
                 stats["skipped"] += 1
                 continue
 
-            category_name = row.get(field_map["category"], "").strip()
+            category_name = _exported_text(row.get(field_map["category"], ""))
             if not category_name:
                 stats["errors"].append(f"Row {row_num}: Missing category")
                 stats["skipped"] += 1
                 continue
 
             category = get_or_create_category(db, category_name, trans_type, category_cache)
-            description = row.get(field_map.get("description", ""), "").strip() or None
+            description = _exported_text(row.get(field_map.get("description", ""), "")) or None
             payment_method = row.get(field_map.get("payment_method", ""), "cash").strip().lower().replace(" ", "_")
             if payment_method not in valid_payments:
                 payment_method = "cash"

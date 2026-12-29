@@ -1276,6 +1276,12 @@
         updateFilterBadge();
     }
     
+    // A spreadsheet runs a cell starting with = + - @ tab or CR as a formula; a leading
+    // quote keeps it as text. The CSV import removes that quote again.
+    function csvTextCell(value) {
+        return /^'*[=+\-@\t\r]/.test(value) ? "'" + value : value;
+    }
+
     async function exportCSV() {
         try {
             // Mirror the visible list: reuse the same filter params, unpaginated
@@ -1288,7 +1294,7 @@
             
             const headers = ['Date', 'Type', 'Category', 'Description', 'Amount', 'Advance', 'Advance Settled'];
             const rows = transactions.map(t => [
-                t.date, t.type, t.category.name, t.description || '',
+                t.date, t.type, csvTextCell(t.category.name), csvTextCell(t.description || ''),
                 t.type === 'income' ? t.amount : -t.amount,
                 t.is_advance ? 'Yes' : 'No',
                 t.advance_settled ? 'Yes' : 'No'
