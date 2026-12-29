@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import imaplib
 import os
+import ssl
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.orm import Session
@@ -151,7 +152,8 @@ def check_imap_login(db: Session) -> tuple[bool, str]:
     if not user or not password:
         return False, "Add the email address and app password first"
     try:
-        conn = imaplib.IMAP4_SSL(host, timeout=IMAP_TIMEOUT_SECONDS)
+        # imaplib's default context verifies neither the certificate nor the host name.
+        conn = imaplib.IMAP4_SSL(host, ssl_context=ssl.create_default_context(), timeout=IMAP_TIMEOUT_SECONDS)
         try:
             conn.login(user, password)
             status, _ = conn.select(folder, readonly=True)

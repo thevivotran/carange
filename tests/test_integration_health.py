@@ -1,6 +1,7 @@
 """Integration health: is email import / Telegram working, from what workers recorded."""
 
 import imaplib
+import ssl
 from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock, patch
 
@@ -105,6 +106,23 @@ def test_imap_check_success(db_session):
         ok, msg = ih.check_imap_login(db_session)
     assert ok and "a@b.c" in msg and "secret" not in msg
     conn.login.assert_called_once_with("a@b.c", "secret")
+
+
+def test_imap_check_verifies_the_server_certificate(db_session):
+    _configure_email(db_session)
+    conn = MagicMock()
+    conn.select.return_value = ("OK", [b"1"])
+    with patch.object(ih.imaplib, "IMAP4_SSL", return_value=conn) as imap:
+        ih.check_imap_login(db_session)
+    context = imap.call_args.kwargs["ssl_context"]
+    assert context.verify_mode == ssl.CERT_REQUIRED and context.check_hostname
+
+
+def test_imap_check_reports_a_bad_certificate(db_session):
+    _configure_email(db_session)
+    with patch.object(ih.imaplib, "IMAP4_SSL", side_effect=ssl.SSLCertVerificationError("self-signed")):
+        ok, msg = ih.check_imap_login(db_session)
+    assert not ok and "SSLCertVerificationError" in msg
 
 
 def test_imap_check_bad_login_and_missing_folder_and_unreachable(db_session):
