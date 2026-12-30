@@ -40,7 +40,7 @@ claims each event.
 | Event | Trigger | Behavior |
 |-------|---------|----------|
 | `advance_ping` | Personal advance created/updated | Sends formatted "Personal advance — Created/Updated" card with link to unsettled advances |
-| `tx_ingested` | Transaction imported via email | "New Email" card with budget bar, View button, and review status |
+| `tx_ingested` | Transaction imported via email | "New Email" card with budget bar, View button, review status, and a "Personal advance" line when the row is one |
 | `review_reminder` | Scheduled daily/periodic | "N transactions pending review" reminder prompt |
 | `budget_alert` | Budget threshold exceeded | Alert card with budget bar, percentage spent, and link to Budget page |
 

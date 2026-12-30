@@ -92,6 +92,7 @@ cycle; host/credential/folder changes trigger a clean reconnect).
 | `MAIL_AUTHSERV_ID` | `mx.google.com` | Name your mail provider writes at the start of its `Authentication-Results` header |
 | `TRUSTED_FORWARDERS` | — | Comma-separated addresses that forward bank mail by hand, e.g. `parent@example.com` |
 | `FORWARDER_SPENDERS` | — | `alice@example.com=Alice` — spender on mail forwarded by hand from that address; unlisted addresses stay blank |
+| `ADVANCE_FORWARDERS` | — | Comma-separated addresses, e.g. `alice@example.com` — expenses in mail forwarded by hand from them are marked as an advance; empty turns this off |
 | `GRAB_FAMILY_CARDS` | — | Comma-separated last 4 digits of the family cards; empty turns the GrabFood split off |
 | `GRAB_ACCOUNT_OWNERS` | — | `alice@example.com=Alice,bob@example.com=Bob` — Grab account address to profile name |
 
@@ -119,6 +120,14 @@ Both variables are read from the environment only, not from Settings.
 forwarded by hand. The address is read from `From` and needs the same `dmarc=pass` as above.
 Receipts that Gmail forwards automatically keep the merchant in `From`, so they are not affected.
 A spender set by the GrabFood split below is kept. Read from the environment only, not from Settings.
+
+### Advances on hand-forwarded mail
+
+`ADVANCE_FORWARDERS` marks every expense from mail that a listed address forwarded by hand as an
+unsettled personal advance. The sender check is the same as for `FORWARDER_SPENDERS`, but the two
+lists are separate. Income and automatically forwarded receipts are not affected. The import sends
+one Telegram message, which shows that the row is an advance; untick the advance in the app when
+it is not one. Read from the environment only, not from Settings.
 
 ### GrabFood: family vs personal orders
 

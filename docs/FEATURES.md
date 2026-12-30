@@ -161,7 +161,7 @@ is unavailable, the worker retries with exponential backoff.
 
 | Type | Trigger | Content |
 |------|---------|---------|
-| **New transaction (ingested)** | Email import | Amount, category, description, budget bar, inline View/Budget buttons |
+| **New transaction (ingested)** | Email import | Amount, category, description, advance marker, budget bar, inline View/Budget buttons |
 | **Advance ping** | Personal advance created/updated | Amount, category, description, link to unsettled advances |
 | **Review reminder** | Periodic (stale Review Inbox) | Count of pending items, link to Review Inbox |
 | **Budget alert** | Category nearing/over budget | Budget bar, percentage spent, limit, status line, link to Budget |
