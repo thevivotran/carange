@@ -54,6 +54,7 @@ services:
   #     - MAIL_AUTHSERV_ID=mx.google.com   # as written in your provider's Authentication-Results
   #     - TRUSTED_FORWARDERS=              # e.g. parent@example.com (hand-forwarded receipts)
   #     - FORWARDER_SPENDERS=    # optional, e.g. alice@example.com=Alice (spender on hand-forwarded mail)
+  #     - ADVANCE_FORWARDERS=    # optional, e.g. alice@example.com (hand-forwarded expenses become advances)
   #     - GRAB_FAMILY_CARDS=     # optional, e.g. 1234 (see email_worker/README.md)
   #     - GRAB_ACCOUNT_OWNERS=   # e.g. alice@example.com=Alice,bob@example.com=Bob
   #   depends_on:

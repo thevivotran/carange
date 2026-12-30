@@ -38,6 +38,7 @@ class IngestItem:
     extra: dict = field(default_factory=dict)  # pass-through fields for future use
     force_review: bool = False  # stays in review even if a rule says auto_approve
     spender_user_id: Optional[int] = None
+    is_advance: bool = False
 
 
 def commit_ingest_batch(
@@ -79,6 +80,8 @@ def commit_ingest_batch(
             confidence_score=item.confidence,
             needs_review=item.confidence < REVIEW_THRESHOLD,
             spender_user_id=item.spender_user_id,
+            is_advance=item.is_advance,
+            advance_settled=False,
         )
         db.add(tx)
         db.flush()  # populate tx.id so apply_rules can reference it
@@ -121,6 +124,7 @@ def commit_ingest_batch(
                             "category_id": tx.category_id,
                             "date": str(tx.date) if tx.date else None,
                             "spender": tx.spender.name if tx.spender else None,
+                            "is_advance": tx.is_advance,
                         },
                     )
             except Exception:
