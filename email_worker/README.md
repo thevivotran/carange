@@ -91,6 +91,7 @@ cycle; host/credential/folder changes trigger a clean reconnect).
 | `MAX_EMAIL_RETRIES` | `3` | Retry attempts (exponential backoff) before permanent failure |
 | `MAIL_AUTHSERV_ID` | `mx.google.com` | Name your mail provider writes at the start of its `Authentication-Results` header |
 | `TRUSTED_FORWARDERS` | — | Comma-separated addresses that forward bank mail by hand, e.g. `parent@example.com` |
+| `FORWARDER_SPENDERS` | — | `alice@example.com=Alice` — spender on mail forwarded by hand from that address; unlisted addresses stay blank |
 | `GRAB_FAMILY_CARDS` | — | Comma-separated last 4 digits of the family cards; empty turns the GrabFood split off |
 | `GRAB_ACCOUNT_OWNERS` | — | `alice@example.com=Alice,bob@example.com=Bob` — Grab account address to profile name |
 
@@ -111,6 +112,13 @@ Anyone can send mail to an inbox, so a message is auto-approved only when both a
 Everything else is still imported, but lands in the Review Inbox even if a rule says auto-approve.
 If you forward receipts by hand ("Fwd:") from your own address, add it to `TRUSTED_FORWARDERS`.
 Both variables are read from the environment only, not from Settings.
+
+### Spender on hand-forwarded mail
+
+`FORWARDER_SPENDERS` sets the spender on every transaction from mail that a listed address
+forwarded by hand. The address is read from `From` and needs the same `dmarc=pass` as above.
+Receipts that Gmail forwards automatically keep the merchant in `From`, so they are not affected.
+A spender set by the GrabFood split below is kept. Read from the environment only, not from Settings.
 
 ### GrabFood: family vs personal orders
 

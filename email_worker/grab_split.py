@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 from app.models.database import User
 from app.services.ingest_service import IngestItem
 from email_worker.parsers.base import ParsedEmailTransaction
+from email_worker.spender import parse_address_names
 
 log = logging.getLogger("email_worker.grab_split")
 
@@ -44,15 +45,7 @@ def load_config() -> tuple[set[str], dict[str, str]]:
             # The value is not logged: it may be a full card number.
             log.warning("Ignoring a GRAB_FAMILY_CARDS entry that is not exactly 4 digits")
 
-    owners: dict[str, str] = {}
-    for entry in os.getenv("GRAB_ACCOUNT_OWNERS", "").split(","):
-        address, _, name = entry.partition("=")
-        address, name = address.strip().lower(), name.strip()
-        if "@" in address and name:
-            owners[address] = name
-        elif entry.strip():
-            log.warning("Ignoring a GRAB_ACCOUNT_OWNERS entry that is not address=name")
-    return cards, owners
+    return cards, parse_address_names("GRAB_ACCOUNT_OWNERS")
 
 
 def account_owner(raw_message: bytes, owners: dict[str, str]) -> Optional[str]:
