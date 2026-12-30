@@ -96,12 +96,19 @@ def _dmarc_passed(msg, domain: str) -> bool:
     return bool(header_from) and header_from.group(1) == domain
 
 
-def is_trusted_origin(raw_message: bytes) -> bool:
+def verified_sender(raw_message: bytes) -> Optional[str]:
+    """The From address, lower-cased, if the receiving provider authenticated its domain."""
     msg = email.message_from_bytes(raw_message)
     address = _from_address(msg)
+    if address is None or not _dmarc_passed(msg, address.rpartition("@")[2]):
+        return None
+    return address
+
+
+def is_trusted_origin(raw_message: bytes) -> bool:
+    address = verified_sender(raw_message)
     if address is None:
         return False
     domain = address.rpartition("@")[2]
     forwarders = {a.strip().lower() for a in os.getenv("TRUSTED_FORWARDERS", "").split(",") if a.strip()}
-    known = address in forwarders or any(domain == d or domain.endswith("." + d) for d in PROVIDER_DOMAINS)
-    return known and _dmarc_passed(msg, domain)
+    return address in forwarders or any(domain == d or domain.endswith("." + d) for d in PROVIDER_DOMAINS)
