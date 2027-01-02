@@ -1,5 +1,42 @@
 # Changelog
 
+## [0.10.0](https://github.com/thevivotran/carange/compare/v0.9.0...v0.10.0) (2027-01-02)
+
+
+### Features
+
+* **email:** hold personal GrabFood orders for review ([#123](https://github.com/thevivotran/carange/issues/123)) ([f1f6edf](https://github.com/thevivotran/carange/commit/f1f6edffee54220910cc4e60550a138c5aff2a00))
+* **email:** mark hand-forwarded expenses as an advance ([f8a0832](https://github.com/thevivotran/carange/commit/f8a0832cf53edbd34c1b6dc3106586f68944da09))
+* **email:** mark hand-forwarded expenses as an advance ([41eaf2b](https://github.com/thevivotran/carange/commit/41eaf2b794081185b629f24b51aa72fe8b43773e))
+* **email:** set the spender on hand-forwarded mail ([95d2f03](https://github.com/thevivotran/carange/commit/95d2f0379e1e83e574b73d239eccf6c5f1f0d856))
+* **email:** set the spender on hand-forwarded mail ([187d79f](https://github.com/thevivotran/carange/commit/187d79f512c7fccabca6741797efdef93aa14142))
+* **forecast:** project usual spending, likely range and monthly breakdown ([#116](https://github.com/thevivotran/carange/issues/116)) ([eedd19c](https://github.com/thevivotran/carange/commit/eedd19c3ba8a41b7edff10cd01dafc8718f526b6))
+
+
+### Bug Fixes
+
+* **deps:** set minimum versions for certifi, h11 and idna ([#126](https://github.com/thevivotran/carange/issues/126)) ([ed56aba](https://github.com/thevivotran/carange/commit/ed56aba55d10a0ba857a3d4ea97c73f80e5e3944))
+* **email:** read Vietcombank card payment notifications ([#125](https://github.com/thevivotran/carange/issues/125)) ([575d7c2](https://github.com/thevivotran/carange/commit/575d7c2981fb0825ccdea05a4ccee24c48867305))
+* **email:** read Vietcombank transfer receipts and skip its other mail ([#120](https://github.com/thevivotran/carange/issues/120)) ([6f8960e](https://github.com/thevivotran/carange/commit/6f8960eaef7bcff1404b6dd7d85dc5a47245c165))
+* **email:** treat GrabFood receipts with no payment section as family ([827bf75](https://github.com/thevivotran/carange/commit/827bf75d8d52c8c9bea589c35c18471cf534fe80))
+* **email:** treat GrabFood receipts with no payment section as family ([3b54c30](https://github.com/thevivotran/carange/commit/3b54c30da80b8c3a644b35cdddac83946a527ba1))
+* **security:** address Hermes security scan findings ([98aead0](https://github.com/thevivotran/carange/commit/98aead034825c984368d6d05b9e73bc079c97d65))
+* **security:** bound email header decoding so one mail cannot stall ingestion ([#121](https://github.com/thevivotran/carange/issues/121)) ([b6cfbd9](https://github.com/thevivotran/carange/commit/b6cfbd9f746917ac9bac399afedc1d36749ec144))
+* **security:** bound the time spent parsing a large message ([749dd94](https://github.com/thevivotran/carange/commit/749dd944f9cb95af938e567d87a2b435e6ad8371))
+* **security:** format the new tests ([10d10c8](https://github.com/thevivotran/carange/commit/10d10c8fae9e5b87ba57ccc6e9838809b1d84490))
+* **security:** hold mail from unverified senders for review ([994be43](https://github.com/thevivotran/carange/commit/994be43357d68e1e47ddae0df217de68f08eeece))
+* **security:** keep exported text from being read as a spreadsheet formula ([7155905](https://github.com/thevivotran/carange/commit/7155905edb422a692a7311203d25fcb2365cf6d9))
+* **security:** keep one bad message from stopping mail import ([f001e37](https://github.com/thevivotran/carange/commit/f001e3739fccef0c0a65cbe2a1c07ebea7cb8e5d))
+* **security:** mask DB password and Telegram token in logs ([#117](https://github.com/thevivotran/carange/issues/117)) ([21997e3](https://github.com/thevivotran/carange/commit/21997e3197ac0a6eb48c06420b19dadd7bf1ab7d))
+* **security:** pass stored names to click handlers through data attributes ([6eb299e](https://github.com/thevivotran/carange/commit/6eb299eebb2ff9a395d60a0d6c6ac8c8a899ba60))
+* **security:** pin and verify third-party browser assets ([de46cf9](https://github.com/thevivotran/carange/commit/de46cf910ff72bf26bef9e0cfd9dc33d1e36de2b))
+* **security:** tie the mailbox password to its host and user ([930e3f0](https://github.com/thevivotran/carange/commit/930e3f00d9b069d24d1c866cd906498b789ed801))
+* **security:** verify the mail server certificate in the connection test ([6df6503](https://github.com/thevivotran/carange/commit/6df65031b8909a9bb5407b42f71f40f6eb57a586))
+* **ux:** make shared data-money inputs IME-safe too ([3dbe78e](https://github.com/thevivotran/carange/commit/3dbe78e31bc13d777a5e4f69fbac43c62693adee))
+* **ux:** readable surfaces and text in dark mode on every page ([#124](https://github.com/thevivotran/carange/issues/124)) ([40c47ea](https://github.com/thevivotran/carange/commit/40c47ea3213351699aa2d91aae6bf2ce1f876766))
+* **ux:** Vietnamese alphabetical category order on every page ([bc3e05a](https://github.com/thevivotran/carange/commit/bc3e05a03eed5cae157a2bec34c3b2a309fbfded))
+* **ux:** Vietnamese IME-safe amount entry and Vietnamese category order ([f0e8fc1](https://github.com/thevivotran/carange/commit/f0e8fc1aa0d83e66a23e5139097200cfb7c5e6c7))
+
 ## [0.9.0](https://github.com/thevivotran/carange/compare/v0.8.0...v0.9.0) (2026-11-15)
 
 
