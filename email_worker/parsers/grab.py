@@ -12,6 +12,7 @@ Category mapping:
 """
 
 import re
+import unicodedata
 from datetime import date, datetime
 
 from bs4 import BeautifulSoup
@@ -105,6 +106,10 @@ _CARD_RE = re.compile(
     r"(?:Visa|Master\s*Card|JCB|Amex|American\s+Express|Napas|UnionPay|[•·*xX]{2})[\s•·*xX.-]*([0-9]{4})(?![0-9])",
     re.IGNORECASE,
 )
+# Finding neither of these makes an order family spending, so a miss is costly: both
+# tolerate any whitespace (NBSP, line breaks) and are run on NFC-normalised text.
+_ANY_PAY_LABEL_RE = re.compile(r"Bạn\s+trả\s+bằng|Thanh\s+toán\s+bằng|Thanh\s+toán\s+bởi|Paid\s+by", re.IGNORECASE)
+_GROUP_ORDER_RE = re.compile(r"Mọi\s+người\s+tự\s+thanh\s+toán\s+phần\s+của\s+mình", re.IGNORECASE)
 
 # ─── Date patterns ────────────────────────────────────────────────────────────
 # Food / short: "17 May 26 18:19" or "30 May 26 18:26"
@@ -170,6 +175,7 @@ class GrabParser(BaseEmailParser):
                 category_hint="Ăn uống",
                 is_food_order=True,
                 card_last4=self._extract_card(text),
+                no_payment_section=self._has_no_payment_section(text),
             )
         ]
 
@@ -292,6 +298,11 @@ class GrabParser(BaseEmailParser):
         section = text[label.end() : label.end() + _PAY_SECTION_CHARS]
         card = _CARD_RE.search(_PAY_END_RE.split(section)[0])
         return card.group(1) if card else None
+
+    def _has_no_payment_section(self, text: str) -> bool:
+        """True for receipts that show no payment at all (supermarkets, fruit shops)."""
+        text = unicodedata.normalize("NFC", text)
+        return not (_ANY_PAY_LABEL_RE.search(text) or _GROUP_ORDER_RE.search(text))
 
     def _extract_restaurant(self, text: str):
         m = _RESTAURANT_RE.search(text)

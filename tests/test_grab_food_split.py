@@ -4,6 +4,7 @@ All names, addresses and card digits below are invented.
 """
 
 import json
+import unicodedata
 from datetime import date, datetime, timezone
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
@@ -140,14 +141,49 @@ def test_family_card_on_either_account_is_family(db_session, household, account)
 
 @pytest.mark.parametrize(
     "payment",
-    [_payment(_VISA_OTHER), _payment("Tiền mặt"), _payment("Mọi người tự thanh toán phần của mình"), ""],
-    ids=["other-card", "cash", "group-order", "no-card"],
+    [
+        _payment(_VISA_OTHER),
+        _payment("Tiền mặt"),
+        _payment("MoMo"),
+        _payment("Mọi người tự thanh toán phần của mình"),
+        # The group-order text may replace the label.
+        "Mọi người tự thanh toán phần của mình",
+        "Mọi người tự thanh toán<br>phần của&nbsp;mình",
+        unicodedata.normalize("NFD", "Mọi người tự thanh toán phần của mình"),
+        # A label without a readable method: the template may have changed.
+        _payment(""),
+        "Bạn trả&nbsp;bằng:",
+        "Bạn trả<br>bằng:",
+        unicodedata.normalize("NFD", _payment("")),
+    ],
+    ids=[
+        "other-card",
+        "cash",
+        "momo",
+        "group-order",
+        "group-order-no-label",
+        "group-order-split",
+        "group-order-decomposed",
+        "empty-method",
+        "label-nbsp",
+        "label-split",
+        "label-decomposed",
+    ],
 )
 def test_personal_order_beats_auto_approve_rule(db_session, household, payment):
     tx = _ingest(db_session, _raw(_food_html(payment), to=BOB))
     assert tx.needs_review is True
     assert tx.spender_user_id == household["bob"].id
     # The rule's category still applies.
+    assert tx.category_id == household["ruled"].id
+
+
+@pytest.mark.parametrize("account", [ALICE, BOB])
+def test_receipt_without_payment_section_is_family(db_session, household, account):
+    """Supermarket and fruit-shop receipts show no payment method at all."""
+    tx = _ingest(db_session, _raw(_food_html(""), to=account))
+    assert tx.needs_review is False
+    assert tx.spender_user_id is None
     assert tx.category_id == household["ruled"].id
 
 
