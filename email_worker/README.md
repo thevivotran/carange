@@ -131,10 +131,11 @@ it is not one. Read from the environment only, not from Settings.
 
 ### GrabFood: family vs personal orders
 
-With `GRAB_FAMILY_CARDS` set, a GrabFood order paid with one of those cards is imported as usual.
-Any other food order (other card, cash, wallet, group order, no card shown) always lands in the
-Review Inbox, even if a rule says auto-approve, with the Grab account owner as spender. The owner
-is read from the `To` header, then `X-Forwarded-For` / `Delivered-To`, then `From`; if it is
+With `GRAB_FAMILY_CARDS` set, a GrabFood order is imported as usual when it was paid with one of
+those cards, or when the receipt has no payment label at all and no group-order text (supermarket
+and fruit-shop orders). Any other food order (other card, cash, wallet, group order, a payment
+label with no readable method) always lands in the Review Inbox, even if a rule says
+auto-approve, with the Grab account owner as spender. The owner is read from the `To` header, then `X-Forwarded-For` / `Delivered-To`, then `From`; if it is
 unknown the spender is left empty. Rides, tips and Express are not affected. Both variables are
 read from the environment only, not from Settings.
 

@@ -17,6 +17,8 @@ class ParsedEmailTransaction:
     payment_method: str = "bank_transfer"
     is_food_order: bool = False  # GrabFood: subject to the family/personal split
     card_last4: Optional[str] = None  # card shown in the receipt's payment section
+    # True only when the parser saw no payment label and no group-order text.
+    no_payment_section: bool = False
 
 
 class BaseEmailParser(ABC):

@@ -1,8 +1,10 @@
 """Split GrabFood receipts into family orders and personal orders.
 
-An order paid with a family card is imported like any other transaction. Every
-other food order is held for review and assigned to the owner of the Grab account
-that received the receipt. The feature is off until GRAB_FAMILY_CARDS is set.
+An order is family spending, imported like any other transaction, when it was
+paid with a family card, or when the receipt shows no payment section at all (no
+payment label and no group-order text: supermarkets and fruit shops). Every other
+food order is held for review and assigned to the owner of the Grab account that
+received the receipt. The feature is off until GRAB_FAMILY_CARDS is set.
 
   GRAB_FAMILY_CARDS    comma-separated last 4 digits, e.g. "1234"
   GRAB_ACCOUNT_OWNERS  comma-separated address=profile name pairs,
@@ -75,7 +77,7 @@ def to_ingest_items(parsed: list[ParsedEmailTransaction], raw_message: bytes, db
             category_hint=p.category_hint,
             payment_method=p.payment_method,
         )
-        if p.is_food_order:
+        if p.is_food_order and not p.no_payment_section:
             _mark_if_personal(item, p.card_last4, raw_message, db)
         items.append(item)
     return items
