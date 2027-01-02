@@ -696,6 +696,10 @@ def test_get_or_create_interest_category_returns_existing(db_session):
 
 def test_savings_bundle_update_maturity_date_validator_valid_date(client):
     """Covers line 124: return v in SavingsBundleUpdate.validate_maturity_date."""
+    from datetime import timedelta
+
+    maturity = date.today() + timedelta(days=365)
+    new_maturity = (maturity + timedelta(days=151)).isoformat()
     bundle_resp = client.post(
         "/api/savings/",
         json={
@@ -704,8 +708,8 @@ def test_savings_bundle_update_maturity_date_validator_valid_date(client):
             "type": "fixed_deposit",
             "initial_deposit": 5_000_000,
             "future_amount": 5_500_000,
-            "start_date": "2026-01-01",
-            "maturity_date": "2027-01-01",
+            "start_date": date.today().isoformat(),
+            "maturity_date": maturity.isoformat(),
         },
     )
     assert bundle_resp.status_code == 200
@@ -713,10 +717,10 @@ def test_savings_bundle_update_maturity_date_validator_valid_date(client):
 
     r = client.put(
         f"/api/savings/{bundle_id}",
-        json={"maturity_date": "2027-06-01"},
+        json={"maturity_date": new_maturity},
     )
     assert r.status_code == 200
-    assert r.json()["maturity_date"] == "2027-06-01"
+    assert r.json()["maturity_date"] == new_maturity
 
 
 # ── transaction_service: parse_csv_vietnamese fiscal-period attribution ──────

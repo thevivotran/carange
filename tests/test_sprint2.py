@@ -13,6 +13,8 @@ Covers:
   - OCR threshold: env-var driven (tested via processor constant)
 """
 
+from datetime import date, timedelta
+
 import pytest
 
 
@@ -240,8 +242,8 @@ def test_savings_maturity_auto_tx_needs_review(client, cats):
             "initial_deposit": 10_000_000,
             "future_amount": 10_500_000,
             "interest_rate": 5.0,
-            "start_date": "2026-01-01",
-            "maturity_date": "2026-12-31",
+            "start_date": date.today().isoformat(),
+            "maturity_date": (date.today() + timedelta(days=364)).isoformat(),
         },
     ).json()
     client.post(f"/api/savings/{bundle['id']}/mark-completed")

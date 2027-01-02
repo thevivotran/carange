@@ -3,6 +3,7 @@ templates, import_jobs, budget, project payments, and CSV import."""
 
 import io
 import pytest
+from datetime import date, timedelta
 
 
 # ── Fixtures ──────────────────────────────────────────────────────────────────
@@ -64,8 +65,9 @@ def _bundle(**overrides):
         "type": "fixed_deposit",
         "initial_deposit": 50_000_000,
         "future_amount": 53_000_000,
-        "start_date": "2026-01-01",
-        "maturity_date": "2027-01-01",
+        # Relative: the API rejects a maturity date in the past.
+        "start_date": date.today().isoformat(),
+        "maturity_date": (date.today() + timedelta(days=365)).isoformat(),
     }
     base.update(overrides)
     return base
